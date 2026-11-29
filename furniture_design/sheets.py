@@ -1167,6 +1167,39 @@ def _cut_block(pen: Pen, box, step, p, qty: int, brief) -> None:
     sawing_frames(pen, box, p, qty, brief(saw))
 
 
+def _work_block(pen: Pen, box, sc: Scene, step, work) -> None:
+    """A tool at work on a part, drawn in `box` as its own block of the step: the part as it stands in the
+    piece and the tool's model on the face the step says, the model's origin at the place on that face and
+    its Z out of it. Noted with the tool it shows. Nothing of it is a sentence."""
+    import numpy as np
+
+    from . import lineart as la
+    from .grooving import LINE, VIEW, WOOD, clip
+    from .scene import WORK_FACES
+
+    part = sc.part(work.on)
+    out, side, a, b = WORK_FACES[work.face]
+    lo, hi = np.asarray(part.lo, float), np.asarray(part.hi, float)
+    at = np.zeros(3)
+    at[out] = hi[out] if side else lo[out]
+    at[a] = lo[a] + work.at[0] * (hi[a] - lo[a])
+    at[b] = lo[b] + work.at[1] * (hi[b] - lo[b])
+    z = np.zeros(3)
+    z[out] = 1.0 if side else -1.0
+    x = np.zeros(3)
+    x[a] = 1.0
+    turn = np.column_stack([x, np.cross(z, x), z])     # the model's axes in the piece's frame, its Z out of the face
+    meshes = [la.box(tuple(lo), tuple(hi), fill=WOOD)] + la.placed(
+        la.solids(sc.tool_models[work.tool].get("parts", [])), turn, at)
+    pen.note("block", box, step=step.number, tool=work.tool)
+    bx, by, bw, bh = box
+    inner = (bx + 4, by + 4, bw - 8, bh - 8)
+    pen.note("drawing", inner)
+    clip(pen, *inner)
+    la.render(pen, la.draw(meshes, VIEW, px=1800), inner, line=LINE)
+    pen.c.restoreState()
+
+
 def assembly_instructions(sc: Scene, path: Path, lang: str = "fr", regions: list | None = None,
                           words: list | None = None, at_work: set[str] | None = None, progress=None,
                           places: dict[str, str] | None = None) -> Path:
@@ -1192,6 +1225,20 @@ def assembly_instructions(sc: Scene, path: Path, lang: str = "fr", regions: list
         """Whether a block leaves out how its tool is used: the payload's choice for every tool, or, with
         `at_work` given, every tool but those it names (by path)."""
         return short if at_work is None else not (tool and tool.path in at_work)
+
+    def works_of(step, slot: int) -> int:
+        """The step's tools at work on a part, each in the next half page (a tool with no model, or one the
+        instructions leave out, draws nothing): the slot after them."""
+        for work in step.works:
+            if work.tool not in sc.tool_models or (short if at_work is None else work.tool not in at_work):
+                continue
+            if slot % 2 == 0:
+                c.showPage()
+            else:
+                pen.line(15, 148, W - 15, 148, 0.2, THIN, [1.5, 1.5])
+            _work_block(pen, slots[slot % 2], sc, step, work)
+            slot += 1
+        return slot
     W, H = 210, 297
     c = Canvas(str(path), pagesize=A4)
     c.setTitle(f"{sc.title} - {L['assemble']}")
@@ -1344,6 +1391,9 @@ def assembly_instructions(sc: Scene, path: Path, lang: str = "fr", regions: list
                          step=step.number)
             pen.note("step", (x, top - BAND, w, BAND), step=step.number, picture=False)
             band = top - BAND
+            after = works_of(step, slot)
+            if after != slot:      # its tools at work took half pages: the next step starts after them
+                slot, band = after, None
             continue
         band = None
         cut = []   # one board per letter among the parts the step cuts, with how many
@@ -1395,6 +1445,7 @@ def assembly_instructions(sc: Scene, path: Path, lang: str = "fr", regions: list
                 _cut_block(pen, box, step, p, qty, brief)
                 first = None
                 slot += 1
+            slot = works_of(step, slot)
             continue
         if step.prepare:
             pen.note("step", pic, step=step.number, prepare=True)
@@ -1420,6 +1471,7 @@ def assembly_instructions(sc: Scene, path: Path, lang: str = "fr", regions: list
                 pen.line(15, 148, W - 15, 148, 0.2, THIN, [1.5, 1.5])
             _cut_block(pen, slots[slot % 2], step, p, qty, brief)
             slot += 1
+        slot = works_of(step, slot)
         if grooved:            # the grooving step's pages, drawn to IKEA's rules, after its picture
             from .grooving import grooving_pages
             machine = next((j.machine for j in sc.joints if j.id in step.joints and j.machine), "")

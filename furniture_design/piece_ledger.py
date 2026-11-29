@@ -31,6 +31,24 @@ PURPOSE = KindDef(
                      "superseded": "“{ $entry }” — former purpose, replaced by “{ $by }”."}},
 )
 
+CONSTRAINT = KindDef(
+    kind="constraint",
+    description=(
+        "Something the piece must satisfy that a rule can verify: it stays dry enough where it stands, "
+        "it carries a current without heating, it folds flat. name: the constraint, in the words of the "
+        "people who use the piece; payload verified_by: the names of the rules that verify it, those of "
+        "the installed packages or of a package of the person's own. Whoever certifies the piece looks at "
+        "what each of those rules found on it, and says so: a constraint whose rules are not defined, or "
+        "judge nothing in the piece, is verified by nothing, and is shown as such. A constraint that "
+        "changes is not edited, a new one `supersedes` it."),
+    links={"supersedes": "the constraint this one replaces",
+           "rests_on": "an entry this constraint depends on"},
+    messages={"fr": {"heading": "Ce qu'il doit respecter",
+                     "superseded": "« { $entry } » — ancienne contrainte, remplacée par « { $by } »."},
+              "en": {"heading": "What it must satisfy",
+                     "superseded": "“{ $entry }” — former constraint, replaced by “{ $by }”."}},
+)
+
 RULES = [
     Rule(name="a-piece-says-what-it-is-for",
          expr="some(p, i, nodes('purpose'), not superseded(p))",
@@ -52,6 +70,8 @@ EXAMPLES = [
          name="A bench for the hall, to sit on while putting shoes on, with the shoes under it."),
     Node(id="a-bench-for-two", kind="purpose", name="A bench two people sit on, with the shoes under it.",
          links={"supersedes": ["a-bench-for-the-hall"]}),
+    Node(id="the-seat-does-not-sag", kind="constraint", name="The seat does not sag under two people.",
+         payload={"verified_by": ["a-beam-sags-within-its-limit"]}),
 ]
 
 COUNTER_EXAMPLES = [
@@ -66,12 +86,13 @@ COUNTER_EXAMPLES = [
 
 PACKAGE = Package(
     name="furniture-piece-ledger",
-    version="0.1.0",
+    version="0.2.0",
     description="What a piece's own ledger adds to ledger@: its purpose (what the piece is for, in the "
                 "words of the people who use it), which stands one at a time and which every decision "
-                "answers to. Said to people in French and English.",
+                "answers to; and its constraints, each something the piece must satisfy, naming the rules "
+                "that verify it. Said to people in French and English.",
     publisher="xag/furniture-design",
-    vocabulary=[PURPOSE],
+    vocabulary=[PURPOSE, CONSTRAINT],
     rules=RULES,
     examples=EXAMPLES,
     counter_examples=COUNTER_EXAMPLES,

@@ -42,7 +42,7 @@ def guidance() -> Node:
             what its nodes are and the params and links they take, a rule what is checked and the calculations
             it uses, and the knowledge holds the materials, requirements, sources, connectors and tools a
             piece links to, by the path a link names. A question the rules cannot answer is not answered by a
-            calculation inside the piece: say so, and say what knowledge or rule is lacking."""),
+            calculation inside the piece: add the knowledge and the rule it lacks (what-no-rule-judges)."""),
         say("assemblies", "Parts that go together", """
             Parts that go together as one thing (a door, a rail, a drawer) go under a node of kind assembly (an
             id, a name, its parts as children), beneath the piece or another assembly, to any depth. An assembly
@@ -122,6 +122,30 @@ def guidance() -> Node:
             printed, no quote), and the tool or material on the kinds, each param derived_from the clause that
             prints it; an installed node of the same kind shows how. A value no document prints is not filled
             in."""),
+        say("what-no-rule-judges", "Something the piece depends on that no rule judges", """
+            When a piece depends on something no installed rule judges (damp, heat, a liquid, a current, a
+            fold, a load the rules do not take), do not answer it in words or by a calculation of your own,
+            and do not leave it out: add it as a discipline of the person's own package, in the same
+            conversation, without being asked. Find the publications that state it and write them as sources
+            with their clauses, each value as printed. Write the discipline: a node of kind discipline that
+            says what it judges, links per to those clauses, and carries each figure its rules read as a param
+            derived_from the clause's param; the kinds its nodes are written in, when the installed kinds
+            cannot say them; its rules, each an expression over the piece and those figures that carries no
+            number of its own, with its messages (red: what is wrong, in each language a piece is made in);
+            a calculation for what an expression cannot work out (a root, a power, a loop); and for each
+            rule an example it holds on and a counter-example it must refuse, without which nothing is kept.
+            It then judges every draft of the person's pieces beside the installed rules, and its certificate
+            says what it is fit for and what is left to do: go on until its verdicts rest on figures found in
+            documents. Say in the piece's ledger what the piece must satisfy, each as a constraint whose
+            payload verified_by names the rules that verify it: a constraint no rule verifies is shown as
+            such."""),
+        say("a-tool-shown-at-work", "A tool shown at work on a part", """
+            A tool a step uses on a part (it presses, heats, measures, folds, seals) is shown at work by the
+            step's works: [{"tool": its path, "on": the part's id, "face": top (when absent), bottom, front,
+            back, left or right, "at": [u, v], where on that face, each from 0 to 1 across it}]. The
+            instructions draw the tool's model on that face, in a block of its own after the step's picture:
+            the model's origin, the tool's working point, at that place, and its Z out of the face. A tool
+            with no model is named and not drawn."""),
         say("where-the-rules-are-written", "Where a rule or a calculation is written", """
             The kinds, rules and calculations of furniture@ and furniture-standards@ are the code of the public
             repository https://github.com/xag/furniture-design (furniture_design/package.py, standards.py and

@@ -21,7 +21,11 @@ all draw. Everything is read from the quern tree; nothing here is typed twice.
   glued-up parts shown as their separate sheets (the gluing step), `cuts` the parts whose
   cuts the step makes (shown hatched), `direction`
   for each added part the side it comes in from (up: lowered from above; front: slid in
-  from the front; ...). Added parts with no direction are set down where they go.
+  from the front; ...). Added parts with no direction are set down where they go. `works`
+  is the tools the step shows at work on a part, each {tool: its path, on: the part's id, face: the
+  face of the part it works on (top when absent; bottom, front, back, left, right), at: [u, v],
+  where on that face, each from 0 to 1 across it (the middle when absent)}: the instructions draw
+  the tool's model there, its own origin on the face and its own Z out of it (WORK_FACES).
 - `material_names`: how the documents name each material, by its id.
 - `info["instructions"]`: the piece's payload instructions, full (when absent) or short, how much the
   assembly instructions show of the tools in use (INSTRUCTIONS); any other value is refused.
@@ -317,6 +321,21 @@ def seats(sc: "Scene", j: Joint) -> list[Seat]:
     return out
 
 
+# The faces of a part a tool may be shown at work on: the axis out of the face, its side (hi or lo), and
+# the two axes across it, in the order `at` counts them.
+WORK_FACES = {"top": (2, 1, 0, 1), "bottom": (2, 0, 0, 1), "front": (1, 0, 0, 2), "back": (1, 1, 0, 2),
+              "left": (0, 0, 1, 2), "right": (0, 1, 1, 2)}
+
+
+@dataclass
+class Work:
+    """A tool shown at work on a part by a step (a step's payload works)."""
+    tool: str                     # its path
+    on: str                       # the part's id
+    face: str = "top"
+    at: tuple[float, float] = (0.5, 0.5)
+
+
 @dataclass
 class Step:
     number: int
@@ -331,6 +350,7 @@ class Step:
     builds: str = ""   # the assembly it puts together aside, away from the piece (payload builds), by id
     wholes: dict[str, str] = field(default_factory=dict)   # part id -> the assembly it comes in with, whole
     keys: list[str] = field(default_factory=list)   # by tool, its path when the step names it by path, else ""
+    works: list[Work] = field(default_factory=list)   # the tools it shows at work on a part
 
 
 def place_of(keys, places: dict | None) -> str | None:
@@ -355,6 +375,7 @@ class Scene:
     info: dict
     existing: list[Part] = field(default_factory=list)   # what is already there: a lintel, a wall
     tool_paths: dict[str, str] = field(default_factory=dict)   # a tool's name as the instructions say it -> its path
+    tool_models: dict[str, dict] = field(default_factory=dict)   # by path, the model of each tool a step shows at work
 
     def part(self, id_: str) -> Part:
         return next(p for p in [*self.parts, *self.existing] if p.id == id_)
@@ -545,6 +566,7 @@ def scene(tree: Quern, piece: str) -> Scene:
     payload = root.payload or {}
     steps = []
     tool_paths: dict[str, str] = {}
+    tool_models: dict[str, dict] = {}
     for j in joints:       # the tools a joint is made with are named by path in its links
         for t, name in zip(j.tool_keys, j.tools):
             tool_paths.setdefault(name, t)
@@ -569,13 +591,41 @@ def scene(tree: Quern, piece: str) -> Scene:
             keys.append(t if node is not None else "")
             if node is not None:
                 tool_paths[said[-1]] = t
+        works = []
+        for w in s.get("works") or []:
+            if not isinstance(w, dict) or not isinstance(w.get("tool"), str) or not isinstance(w.get("on"), str):
+                raise ValueError(f"step {i} of {piece}: each of its works is {{tool: a tool's path, on: a part's id}}")
+            node = get_node(tree, w["tool"])
+            if node is None:
+                raise ValueError(f"step {i} of {piece} shows {w['tool']} at work: there is no such tool")
+            if w["on"] not in [p.id for p in parts + there]:
+                raise ValueError(f"step {i} of {piece} shows {w['tool']} at work on {w['on']!r}: the piece has no "
+                                 "such part")
+            face = w.get("face", "top")
+            if face not in WORK_FACES:
+                raise ValueError(f"step {i} of {piece}: a tool works on a part's {', '.join(WORK_FACES)}, "
+                                 f"not {face!r}")
+            at = w.get("at", [0.5, 0.5])
+            if (not isinstance(at, (list, tuple)) or len(at) != 2
+                    or not all(isinstance(v, (int, float)) and 0 <= v <= 1 for v in at)):
+                raise ValueError(f"step {i} of {piece}: at is [u, v], each from 0 to 1 across the face")
+            works.append(Work(w["tool"], w["on"], face, (float(at[0]), float(at[1]))))
+            if (node.payload or {}).get("model"):
+                tool_models[w["tool"]] = node.payload["model"]
+            name = node.name or node.id
+            if name not in said:       # a tool shown at work is one the step needs
+                said.append(name)
+                keys.append(w["tool"])
+                tool_paths[name] = w["tool"]
         steps.append(Step(i, s.get("text", ""), add, list(s.get("joints", [])),
                           bool(s.get("prepare", False)), said, coming,
-                          list(s.get("split", [])), list(s.get("cuts", [])), str(s.get("builds") or ""), wholes, keys))
+                          list(s.get("split", [])), list(s.get("cuts", [])), str(s.get("builds") or ""), wholes, keys,
+                          works))
     info = {k: payload[k] for k in ("version", "authors", "date", "project", "use", "description")
             if k in payload}
     info["instructions"] = payload.get("instructions", "full")
     if info["instructions"] not in INSTRUCTIONS:
         raise ValueError(f"the piece {piece} has payload instructions {info['instructions']!r}: it must be "
                          f"one of {', '.join(INSTRUCTIONS)}")
-    return Scene(root.name or root.id, piece, parts, joints, steps, info, there, tool_paths=tool_paths)
+    return Scene(root.name or root.id, piece, parts, joints, steps, info, there, tool_paths=tool_paths,
+                 tool_models=tool_models)

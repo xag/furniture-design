@@ -283,6 +283,32 @@ def knowledge() -> list[Node]:
                    "with its letter, and enough of those already there to place them", "presentation",
                    "a-pieces-new-parts-are-visible", "a-pieces-steps-keep-their-context", of="piece",
                    per=("sources/agrawala-2003/visibility", "sources/agrawala-2003/visibility-scores")),
+        _criterion("constraint-is-verified", "A rule that judges the piece verifies the constraint", "completeness",
+                   "a-constraint-is-verified-by-a-rule-that-judges-the-piece", of="constraint"),
+        _criterion("constraint-is-met", "The piece meets the constraint", "consistency", "a-constraint-is-met",
+                   of="constraint"),
+        _level("constraint-holds", "Verified by a rule, and met", "constraint-is-verified", "constraint-is-met",
+               of="constraint"),
+        _criterion("discipline-is-proven", "Each of its rules holds on an example and refuses a counter-example",
+                   "completeness", "a-discipline-is-proven", of="discipline"),
+        _criterion("discipline-is-sourced", "The discipline names the clauses it is taken from", "completeness",
+                   "a-discipline-rests-on-clauses", of="discipline"),
+        _criterion("discipline-reads-its-figures", "Its rules read their figures and carry none of their own",
+                   "consistency", "a-disciplines-rules-carry-no-figure",
+                   "a-disciplines-figures-agree-with-what-they-are-read-from", of="discipline"),
+        _criterion("discipline-figures-are-observed", "Every figure was found printed in a document", "reliability",
+                   "a-disciplines-figures-each-rest-on-an-observation", of="discipline"),
+        _criterion("discipline-figures-are-closed", "Every figure rests on two observations that agree",
+                   "reliability", "a-disciplines-figures-each-rest-on-two-observations", of="discipline"),
+        _criterion("discipline-is-said", "Its rules say what is wrong in every language", "presentation",
+                   "a-discipline-says-itself-in-every-language", of="discipline"),
+        _level("discipline-judges", "Its rules judge the person's pieces", "discipline-is-proven", of="discipline"),
+        _level("discipline-grounded", "Its verdicts rest on figures found in documents", "discipline-is-proven",
+               "discipline-is-sourced", "discipline-reads-its-figures", "discipline-figures-are-observed",
+               of="discipline"),
+        _level("discipline-shared", "Taken into the shared packages", "discipline-is-proven", "discipline-is-sourced",
+               "discipline-reads-its-figures", "discipline-figures-are-observed", "discipline-figures-are-closed",
+               "discipline-is-said", of="discipline"),
         _level("piece-settled", "Its design says what the person asked for", "piece-is-explained",
                "piece-agrees-with-its-ledger", of="piece"),
         _level("piece-works", "It holds together and what moves in it works", "piece-is-explained",
@@ -346,13 +372,38 @@ def example_tool(*, documents: tuple[str, ...] = ("manual", "page"), pad: float 
                 links={"per": [f"sources/{d}/data" for d in documents]} if per else {})
 
 
-def _world(tool: Node | None = None, *, documents: list[Node] | None = None, standards: Node | None = None) -> list[Node]:
+def example_discipline(*, documents: tuple[str, ...] = ("manual", "page"), per: bool = True,
+                       rules: tuple[str, ...] = ("a-disc-fits-its-pad",), numbers: tuple[float, ...] = (0, 1),
+                       unsaid: tuple[str, ...] = ()) -> Node:
+    """An example discipline, kept: one figure read from the documents named, and what whoever kept it saw
+    of its rules."""
+    return Node(id="example-discipline", kind="discipline", name="An example discipline",
+                payload={"judges": "whether a disc is the size of the pad it goes on",
+                         "observed": {"rules": list(rules), "numbers": list(numbers), "unsaid": list(unsaid)}},
+                params={"pad_diameter": _read(125.0, "mm", *[f"sources/{d}/data/pad_diameter" for d in documents])},
+                links={"per": [f"sources/{d}/data" for d in documents]} if per else {})
+
+
+def example_constraint(*, verified_by: tuple[str, ...] = ("a-disc-fits-its-pad",), judged: int = 1, broken: int = 0,
+                       observed: bool = True) -> Node:
+    """An example constraint of a piece's ledger, as whoever certifies the piece reads it: what each rule it
+    names found on the piece."""
+    seen = [{"rule": r, "defined": True, "judged": judged, "holds": judged - broken, "broken": broken, "untold": 0}
+            for r in verified_by]
+    return Node(id="the-disc-fits", kind="constraint", name="The disc is the size of the pad.",
+                payload={"verified_by": list(verified_by)} | ({"observed": seen} if observed else {}))
+
+
+def _world(tool: Node | None = None, *, documents: list[Node] | None = None, standards: Node | None = None,
+           discipline: Node | None = None, constraint: Node | None = None) -> list[Node]:
     from .knowledge import instruction_sources
 
     return [Node(id="sources", kind="", children=(documents or [_document("manual"), _document("page")])
                  + instruction_sources()),
             Node(id="tools", kind="", children=[tool or example_tool(), example_tool(saw=True).model_copy(
                 update={"id": "example-saw", "name": "Example saw"})]),
+            Node(id="disciplines", kind="", children=[discipline or example_discipline()]),
+            Node(id="example-constraints", kind="", children=[constraint or example_constraint()]),
             standards or knowledge()[0]]
 
 
@@ -419,6 +470,17 @@ VOCABULARY = [
         "carry their hinges. It places and weighs nothing."),
         links={"moves": "the parts or assemblies that move",
                "guided_by": "the parts that guide them, or that carry their hinges"}),
+    KindDef(kind="discipline", description=(
+        "A field of knowledge the installed packages do not hold, which a package of a person's own adds so "
+        "that their pieces are judged by it: its kinds, its rules and what its rules calculate with, written "
+        "by whoever adds it, and kept once each rule holds on an example and refuses a counter-example. The "
+        "node says what the field is (name) and what it judges (payload judges, a sentence); its params are "
+        "the figures its rules read (a limit, a coefficient), each derived_from the param of a clause that "
+        "prints it; it links per to the clauses it is taken from. payload observed is written by whoever "
+        "keeps it, never by its author: rules (the names of its rules, each proven), numbers (the numbers "
+        "its rules' expressions carry) and unsaid (the languages one of its rules does not say itself in)."),
+        params={"<figure>": "a value its rules read, in its unit, derived_from the clause that prints it"},
+        links={"per": "the clauses it is taken from"}),
 ]
 
 _MEASURES = ("completeness", "reliability", "consistency", "presentation")
@@ -428,6 +490,46 @@ RULES = [
          expr=" or ".join(f"payload(self, 'measures', '') == '{m}'" for m in _MEASURES),
          description="A criterion of these standards measures completeness, reliability, consistency or "
                      "presentation."),
+    Rule(name="a-constraint-is-verified-by-a-rule-that-judges-the-piece", kind="constraint",
+         expr="superseded(self) or (len(payload(self, 'verified_by', '')) > 0 "
+              "and len(payload(self, 'observed', '')) > 0 "
+              "and every(o, payload(self, 'observed', ''), field(o, 'judged', 0) > 0))",
+         description="Name in the constraint's payload verified_by the rules that verify it, each a rule that "
+                     "is defined and judges something in the piece: an installed rule, or one of a discipline "
+                     "added to the person's own package for what no installed rule judges."),
+    Rule(name="a-constraint-is-met", kind="constraint",
+         expr="superseded(self) or every(o, payload(self, 'observed', ''), "
+              "field(o, 'broken', 0) == 0 and field(o, 'untold', 0) == 0)",
+         description="Change the design until every rule the constraint names holds on the piece, and can tell."),
+    Rule(name="a-discipline-is-proven", kind="discipline", expr="len(payload(self, 'observed.rules', '')) > 0",
+         description="Give the discipline at least one rule, with an example it holds on and a counter-example "
+                     "it must refuse."),
+    Rule(name="a-discipline-rests-on-clauses", kind="discipline",
+         expr="len(linked(self, 'per')) > 0 and every(c, linked(self, 'per'), kind(c) == 'clause')",
+         description="Link the discipline per to the clauses of the publications it is taken from, each under "
+                     "its source."),
+    Rule(name="a-disciplines-rules-carry-no-figure", kind="discipline",
+         expr="every(n, payload(self, 'observed.numbers', ''), n == 0 or n == 1)",
+         description="A rule carries no number a source states: state each figure as a param of the discipline, "
+                     "derived_from the clause that prints it, and have the rule read it (param('disciplines/<id>', "
+                     "'<figure>')). Only 0 and 1 are written in an expression."),
+    Rule(name="a-disciplines-figures-each-rest-on-an-observation", kind="discipline",
+         expr="solve('grounding/thinly_witnessed', self, 1) == 0",
+         description="Derive every figure of the discipline from a clause whose value was found printed in its "
+                     "document: give the words exactly as printed (the clause's payload rows) and an address "
+                     "that can be fetched."),
+    Rule(name="a-disciplines-figures-each-rest-on-two-observations", kind="discipline",
+         expr="solve('grounding/thinly_witnessed', self) == 0",
+         description="Close every figure of the discipline: derive it from a second publication that prints "
+                     "the same value."),
+    Rule(name="a-disciplines-figures-agree-with-what-they-are-read-from", kind="discipline",
+         expr="solve('grounding/disagreeing', self) == 0",
+         description="A figure of the discipline and a value it is derived from differ: find which is right (a "
+                     "unit, another case of the publication) and correct it."),
+    Rule(name="a-discipline-says-itself-in-every-language", kind="discipline",
+         expr="len(payload(self, 'observed.unsaid', '')) == 0",
+         description="Give every rule of the discipline its messages (red: what is wrong when it does not hold) "
+                     "in every language a piece is made in."),
     Rule(name="a-tool-names-its-maker", kind="tool", expr="len(payload(self, 'maker', '')) > 0",
          description="Name the tool's maker (payload maker)."),
     Rule(name="a-tool-rests-on-clauses", kind="tool",
@@ -623,6 +725,33 @@ def _counter_examples() -> list[CounterExample]:
     return [
         CounterExample(rule="a-criterion-measures-one-of-the-four-qualities", nodes=_world(standards=_BAD_STANDARD),
                        because="a criterion that measures a word these standards do not measure by"),
+        CounterExample(rule="a-constraint-is-verified-by-a-rule-that-judges-the-piece",
+                       nodes=_world(constraint=example_constraint(judged=0)),
+                       because="a constraint naming a rule that judged nothing in the piece"),
+        CounterExample(rule="a-constraint-is-verified-by-a-rule-that-judges-the-piece",
+                       nodes=_world(constraint=example_constraint(verified_by=())),
+                       because="a constraint that names no rule"),
+        CounterExample(rule="a-constraint-is-met", nodes=_world(constraint=example_constraint(broken=1)),
+                       because="a constraint whose rule does not hold on the piece"),
+        CounterExample(rule="a-discipline-is-proven", nodes=_world(discipline=example_discipline(rules=())),
+                       because="a discipline with figures and no rule"),
+        CounterExample(rule="a-discipline-rests-on-clauses", nodes=_world(discipline=example_discipline(per=False)),
+                       because="a discipline taken from no publication anyone named"),
+        CounterExample(rule="a-disciplines-rules-carry-no-figure",
+                       nodes=_world(discipline=example_discipline(numbers=(0, 125))),
+                       because="a rule that compares with 125 written in its expression"),
+        CounterExample(rule="a-disciplines-figures-each-rest-on-an-observation",
+                       nodes=_world(documents=[_document("manual", grounded=False), _document("page", grounded=False)]),
+                       because="a figure nobody found printed in either document"),
+        CounterExample(rule="a-disciplines-figures-each-rest-on-two-observations",
+                       nodes=_world(example_tool(), discipline=example_discipline(documents=("manual",))),
+                       because="a figure read from one publication"),
+        CounterExample(rule="a-disciplines-figures-agree-with-what-they-are-read-from",
+                       nodes=_world(documents=[_document("manual"), _document("page", 150.0)]),
+                       because="one publication prints 125 and the other 150"),
+        CounterExample(rule="a-discipline-says-itself-in-every-language",
+                       nodes=_world(discipline=example_discipline(unsaid=("fr",))),
+                       because="a rule that says what is wrong in English only"),
         CounterExample(rule="a-tool-names-its-maker", nodes=_world(example_tool(maker="")),
                        because="a tool whose maker nobody named"),
         CounterExample(rule="a-tool-rests-on-clauses", nodes=_world(example_tool(per=False)),
@@ -722,7 +851,7 @@ def _counter_examples() -> list[CounterExample]:
     ]
 
 
-VERSION = "0.19.0"
+VERSION = "0.20.0"
 
 
 SOLVERS = [SolverDef(name=name, native=True, reads=[""], description=(fn.__doc__ or "").strip().split("\n\n")[0])
@@ -755,7 +884,13 @@ def make_package() -> Package:
             "sentence, attach one kind of part a step with a line to where it goes and what fastens it, and show "
             "the parts brought in and enough of those already there: Agrawala et al. 2003 and IKEA, as clauses of "
             "the knowledge; each kind of part a step brings in carries its letter, and nothing is drawn or set "
-            "beyond the edge of a page). The rules grade and refuse nothing."),
+            "beyond the edge of a page). And what a discipline a person's own package adds is held to (kind "
+            "discipline): each rule proven on an example and a counter-example, the clauses it is taken from "
+            "named, its rules reading their figures and carrying none, each figure found printed in a document, "
+            "each resting on two observations that agree, each rule said in every language; levels: its rules "
+            "judge the person's pieces, its verdicts rest on figures found in documents, it is taken into the "
+            "shared packages. And a constraint of a piece's ledger: verified by a rule that judges the piece, "
+            "and met. The rules grade and refuse nothing."),
         publisher="xag/furniture-design",
         requires=[CERTIFICATION],
         vocabulary=OWN_VOCABULARY,

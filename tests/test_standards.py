@@ -415,3 +415,41 @@ def test_the_cover_prints_a_size_for_each_thing_that_stands_apart():
                                           "Overall size, Small : 949 × 20 × 1000 mm"]
     one = Scene("Doors", "pieces/doors", [part("a", "big", 0, 1158), part("b", "small", 1158, 2107)], [], [], {})
     assert overall(one, LABELS["en"]) == ["Overall size : 2107 × 20 × 1000 mm"]
+
+
+def _subject(path: str, **kw) -> dict:
+    t = Quern(vocabulary=standards.VOCABULARY, rules=standards.RULES, solvers=standards.SOLVERS)
+    t.root.children = _world(**kw)
+    return certificate(t, path)
+
+
+def test_a_discipline_is_certified_for_what_its_figures_rest_on():
+    """A field of knowledge a person's package adds: proven, it judges their pieces; its verdicts rest on
+    documents once its rules carry no number of their own and each figure was found printed; it is taken into
+    the shared packages once each figure rests on two observations."""
+    from furniture_design.standards import example_discipline
+
+    at = "disciplines/example-discipline"
+    assert reached(_subject(at)) == ["discipline-judges", "discipline-grounded", "discipline-shared"]
+    one = _subject(at, discipline=example_discipline(documents=("manual",)))
+    assert reached(one) == ["discipline-judges", "discipline-grounded"]
+    written = _subject(at, discipline=example_discipline(numbers=(0, 70)))
+    assert reached(written) == ["discipline-judges"]
+    [reads] = [k for k in written["criteria"] if k["criterion"] == "standards/discipline-reads-its-figures"]
+    assert reads["reds"][0]["messages"]["en"]["red"].startswith("A rule of the discipline carries a number")
+    unseen = _subject(at, documents=[_document("manual", grounded=False), _document("page", grounded=False)])
+    assert reached(unseen) == ["discipline-judges"]
+
+
+def test_a_constraint_no_rule_verifies_is_seen_as_such():
+    from furniture_design.standards import example_constraint
+
+    at = "example-constraints/the-disc-fits"
+    assert reached(_subject(at)) == ["constraint-holds"]
+    for unverified in (example_constraint(judged=0), example_constraint(verified_by=())):
+        c = _subject(at, constraint=unverified)
+        assert [k["criterion"] for k in c["criteria"] if not k["held"]] == ["standards/constraint-is-verified"]
+    broken = _subject(at, constraint=example_constraint(broken=1))
+    assert [k["criterion"] for k in broken["criteria"] if not k["held"]] == ["standards/constraint-is-met"]
+    # a constraint nobody looked at (whoever certifies writes observed, a list, empty when it names no rule)
+    assert not reached(_subject(at, constraint=example_constraint(observed=False)))

@@ -188,7 +188,10 @@ VOCABULARY = [
         "cutter's middle at Z = groove_offset, its front stop folded flat at twice that; dials, where "
         "its depth adjusters are and whether each shows max or the joint's setting; a drill jig in the "
         "frame of the edge it sits on, origin at the edge's top corner in the groove, +X out of the "
-        "part, Z up from the face drilled). test_recess (mm): how far under the surface a connector "
+        "part, Z up from the face drilled; any other tool in the frame of the surface it works on, its "
+        "working point (a tip, the middle of a sole or a pad) at the origin and Z away from that surface: a "
+        "step of a piece that lists it under works draws it there, on the part and the face the step says). "
+        "test_recess (mm): how far under the surface a connector "
         "sits in a test groove cut at the right depth."),
         params={"kerf": "mm, the width its blade takes out",
                 "min_part_width": "mm, the narrowest part it cuts",
@@ -848,7 +851,7 @@ def written_at(name: str) -> str:
     return ""
 
 
-VERSION = "0.43.0"
+VERSION = "0.44.0"
 
 
 def make_package() -> Package:

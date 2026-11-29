@@ -111,3 +111,41 @@ def test_with_no_place_the_screens_are_the_former_ones_and_the_tools_stand_under
         needed = data["screens"][1]
         assert "places" not in needed and "other" not in needed and needed["tools_title"] == "Outils"
         assert all("place" not in h for h in _heads(data).values())
+
+
+def test_a_step_shows_a_tool_at_work_on_the_face_it_says(tmp_path):
+    """A tool of a field the package knows nothing of (it has a model, and a step lists it under works) is drawn
+    on the part and the face the step says, in a block of its own that names it; with at_work naming no tool,
+    and for a tool with no model, nothing is drawn."""
+    from furniture_design.drawings import tool_pages
+
+    tree = cabinet_tree()
+    meter = {"parts": [{"op": "cyl", "r": 4, "h": 30, "axis": "z", "at": [0, 0, 0]},
+                       {"op": "rbox", "lo": [-25, -15, 30], "hi": [25, 15, 110], "r": 6, "axis": "z"}]}
+    tools = tree.get("tools")
+    tools.children.append(tools.children[0].model_copy(update={
+        "id": "meter", "name": "A meter", "payload": {"maker": "an example maker", "model": meter}, "params": {},
+        "links": {}}))
+    cabinet = tree.get("pieces/cabinet")
+    cabinet.payload["steps"].append({"text": "Measure the top.",
+                                     "works": [{"tool": "tools/meter", "on": "top", "at": [0.25, 0.5]}]})
+    sc = scene(tree, "pieces/cabinet")
+    assert sc.steps[-1].works[0].face == "top" and sc.steps[-1].tools == ["A meter"]
+    regions = []
+    assembly_instructions(sc, tmp_path / "with.pdf", "fr", regions)
+    [block] = [r for r in regions if r["kind"] == "block" and r.get("tool") == "tools/meter"]
+    assert block["step"] == len(sc.steps)
+    none = []
+    assembly_instructions(sc, tmp_path / "without.pdf", "fr", none, at_work=set())
+    assert not [r for r in none if r.get("tool") == "tools/meter"]
+    made = tool_pages(tree, "pieces/cabinet", tmp_path / "at-work", "tools/meter", lang="fr")
+    [screen] = json.loads(made["steps"].read_text(encoding="utf-8"))["screens"]
+    w, h = Image.open(made["steps"].parent / screen["images"][0]["file"]).size
+    assert w > 200 and h > 200
+    cabinet.payload["steps"][-1]["works"][0]["face"] = "under"
+    try:
+        scene(tree, "pieces/cabinet")
+    except ValueError as e:
+        assert "top, bottom, front, back, left, right" in str(e)
+    else:
+        raise AssertionError("a face no part has was taken")

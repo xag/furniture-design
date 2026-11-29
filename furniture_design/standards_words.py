@@ -76,6 +76,26 @@ SAY = {
     "piece-works": {"en": "It holds together and what moves in it works",
                     "fr": "Il tient ensemble et ce qui y bouge fonctionne"},
     "piece-instructions": {"en": "Its assembly instructions are shown", "fr": "Sa notice de montage est montrée"},
+    "constraint-is-verified": {"en": "A rule that judges the piece verifies the constraint",
+                               "fr": "Une règle qui juge le meuble vérifie la contrainte"},
+    "constraint-is-met": {"en": "The piece meets the constraint", "fr": "Le meuble respecte la contrainte"},
+    "constraint-holds": {"en": "Verified by a rule, and met", "fr": "Vérifiée par une règle, et respectée"},
+    "discipline-is-proven": {"en": "Each of its rules holds on an example and refuses a counter-example",
+                             "fr": "Chacune de ses règles tient sur un exemple et refuse un contre-exemple"},
+    "discipline-is-sourced": {"en": "The discipline names the passages it is taken from",
+                              "fr": "La discipline nomme les passages d'où elle est tirée"},
+    "discipline-reads-its-figures": {"en": "Its rules read their figures and carry none of their own",
+                                     "fr": "Ses règles lisent leurs chiffres et n'en portent aucun"},
+    "discipline-figures-are-observed": {"en": "Every figure was found printed in a document",
+                                        "fr": "Chaque chiffre a été trouvé imprimé dans un document"},
+    "discipline-figures-are-closed": {"en": "Every figure rests on two observations that agree",
+                                      "fr": "Chaque chiffre repose sur deux observations qui concordent"},
+    "discipline-is-said": {"en": "Its rules say what is wrong in every language",
+                           "fr": "Ses règles disent ce qui ne va pas dans chaque langue"},
+    "discipline-judges": {"en": "Its rules judge the person's pieces", "fr": "Ses règles jugent les meubles de la personne"},
+    "discipline-grounded": {"en": "Its verdicts rest on figures found in documents",
+                            "fr": "Ses verdicts reposent sur des chiffres trouvés dans des documents"},
+    "discipline-shared": {"en": "Taken into the shared packages", "fr": "Reprise dans les paquets partagés"},
 }
 
 # rule name -> what is wrong when it does not hold, per language
@@ -83,6 +103,31 @@ RED = {
     "a-criterion-measures-one-of-the-four-qualities": {
         "en": "This criterion measures neither completeness, reliability, consistency nor presentation.",
         "fr": "Ce critère ne mesure ni la complétude, ni la fiabilité, ni la cohérence, ni la présentation."},
+    "a-constraint-is-verified-by-a-rule-that-judges-the-piece": {
+        "en": "No rule that judges the piece verifies a constraint of its notes.",
+        "fr": "Aucune règle qui juge le meuble ne vérifie une contrainte de ses notes."},
+    "a-constraint-is-met": {"en": "The piece does not meet a constraint of its notes.",
+                            "fr": "Le meuble ne respecte pas une contrainte de ses notes."},
+    "a-discipline-is-proven": {"en": "The discipline has no rule proven on an example and a counter-example.",
+                               "fr": "La discipline n'a aucune règle prouvée sur un exemple et un contre-exemple."},
+    "a-discipline-rests-on-clauses": {
+        "en": "The discipline is taken from no passage of a publication.",
+        "fr": "La discipline n'est tirée d'aucun passage d'une publication."},
+    "a-disciplines-rules-carry-no-figure": {
+        "en": "A rule of the discipline carries a number of its own instead of reading a figure.",
+        "fr": "Une règle de la discipline porte un nombre au lieu de lire un chiffre."},
+    "a-disciplines-figures-each-rest-on-an-observation": {
+        "en": "A figure of the discipline was not found printed in a document.",
+        "fr": "Un chiffre de la discipline n'a pas été trouvé imprimé dans un document."},
+    "a-disciplines-figures-each-rest-on-two-observations": {
+        "en": "A figure of the discipline rests on a single observation.",
+        "fr": "Un chiffre de la discipline ne repose que sur une observation."},
+    "a-disciplines-figures-agree-with-what-they-are-read-from": {
+        "en": "A figure of the discipline differs from the value it is read from.",
+        "fr": "Un chiffre de la discipline diffère de la valeur d'où il est lu."},
+    "a-discipline-says-itself-in-every-language": {
+        "en": "A rule of the discipline does not say what is wrong in every language.",
+        "fr": "Une règle de la discipline ne dit pas ce qui ne va pas dans chaque langue."},
     "a-tool-names-its-maker": {"en": "The tool's maker is not named.", "fr": "Le fabricant de l'outil n'est pas nommé."},
     "a-tool-rests-on-clauses": {
         "en": "The tool is read from no passage of its maker's documents.",

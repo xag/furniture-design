@@ -13,7 +13,9 @@ PIECE_KINDS = {"piece", "part", "joint", "load"}
 
 def _criteria() -> dict:
     [branch] = [b for b in standards.knowledge() if b.id == standards.STANDARDS]
-    return {n.id: n for n in branch.children if n.kind == "criterion" and n.payload.get("applies_to") == "piece"}
+    # a piece's criteria, and those of the constraints its ledger states, which read the design too
+    return {n.id: n for n in branch.children
+            if n.kind == "criterion" and n.payload.get("applies_to") in ("piece", "constraint")}
 
 
 def test_each_criterion_of_a_piece_reads_the_design_or_the_pages_as_drawn():
