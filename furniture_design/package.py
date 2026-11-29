@@ -167,7 +167,8 @@ VOCABULARY = [
         "shows it alone, and its title leads back up to the piece."),
         params={}, links={}),
     KindDef(kind="tool", description=(
-        "A machine, jig or hand tool that cuts or drills what a part or a joint needs: payload "
+        "A machine, jig or hand tool that cuts or drills what a part or a joint needs, or that a step of "
+        "the piece is done with (it measures, heats, presses, folds): payload "
         "maker, what it does (does) and, for a saw, saw_kind (hand saw, pull saw, jigsaw, "
         "circular saw, plunge saw, table saw, mitre saw, panel saw). A design names the tools "
         "it is made with; a connector names the tools that can cut its seat. A saw's params, "
@@ -851,7 +852,7 @@ def written_at(name: str) -> str:
     return ""
 
 
-VERSION = "0.44.0"
+VERSION = "0.44.1"
 
 
 def make_package() -> Package:

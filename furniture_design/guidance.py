@@ -138,7 +138,9 @@ def guidance() -> Node:
             says what it is fit for and what is left to do: go on until its verdicts rest on figures found in
             documents. Say in the piece's ledger what the piece must satisfy, each as a constraint whose
             payload verified_by names the rules that verify it: a constraint no rule verifies is shown as
-            such."""),
+            such. A tool the field works with (a meter, an iron, a folder) is a tool like any other: add it
+            with its maker's clauses and its model, name it in the steps that use it, and show it at work
+            there (a-tool-shown-at-work)."""),
         say("a-tool-shown-at-work", "A tool shown at work on a part", """
             A tool a step uses on a part (it presses, heats, measures, folds, seals) is shown at work by the
             step's works: [{"tool": its path, "on": the part's id, "face": top (when absent), bottom, front,
