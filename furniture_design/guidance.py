@@ -139,7 +139,8 @@ def guidance() -> Node:
             server could fetch. A formula no source backs is kept all the same, and the certificate says what
             each rests on: your own examples only; a value a source states, which the formula gives back (write
             the calculation as a solver, the source's worked case as a clause, and a demonstration that names
-            the clause's param as what it expects); or a proof. Say to the person which it is. Say in the piece's ledger what the piece must satisfy, each as a constraint whose
+            the clause's param as what it expects); or a proof, a derivation of the solver's formula from
+            equations that sources state, which is checked step by step. Say to the person which it is. Say in the piece's ledger what the piece must satisfy, each as a constraint whose
             payload verified_by names the rules that verify it: a constraint no rule verifies is shown as
             such. A tool the field works with (a meter, an iron, a folder) is a tool like any other: add it
             with its maker's clauses and its model, name it in the steps that use it, and show it at work

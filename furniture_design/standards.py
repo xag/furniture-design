@@ -529,7 +529,10 @@ RULES = [
                      "names that param as what it expects. A formula no source backs is kept all the same."),
     Rule(name="a-disciplines-formulas-are-each-proven", kind="discipline",
          expr="every(f, payload(self, 'observed.formulas', ''), field(f, 'proven', 0) > 0)",
-         description="Give a proof of every formula of the discipline that whoever keeps it can verify."),
+         description="Prove every formula of the discipline: write the calculation as a solver and give its "
+                     "derivation, from equations that sources the server can fetch state (each in its clause, "
+                     "with the source's own words) to the formula, each step an equality whoever keeps the "
+                     "discipline checks, the solver then answering the derived formula over the range stated."),
     Rule(name="a-constraint-is-met", kind="constraint",
          expr="superseded(self) or every(o, payload(self, 'observed', ''), "
               "field(o, 'broken', 0) == 0 and field(o, 'untold', 0) == 0)",
@@ -895,7 +898,7 @@ def _counter_examples() -> list[CounterExample]:
     ]
 
 
-VERSION = "0.21.0"
+VERSION = "0.21.1"
 
 
 SOLVERS = [SolverDef(name=name, native=True, reads=[""], description=(fn.__doc__ or "").strip().split("\n\n")[0])
