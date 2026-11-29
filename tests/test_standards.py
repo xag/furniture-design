@@ -430,15 +430,19 @@ def test_a_discipline_is_certified_for_what_its_figures_rest_on():
     from furniture_design.standards import example_discipline
 
     at = "disciplines/example-discipline"
-    assert reached(_subject(at)) == ["discipline-judges", "discipline-grounded", "discipline-shared"]
+    assert reached(_subject(at)) == ["discipline-judges", "discipline-grounded", "discipline-formulas-sourced",
+                                     "discipline-formulas-proven", "discipline-shared"]
+    def figures(c: dict) -> list[str]:
+        return [lv for lv in reached(c) if "formula" not in lv]
+
     one = _subject(at, discipline=example_discipline(documents=("manual",)))
-    assert reached(one) == ["discipline-judges", "discipline-grounded"]
+    assert figures(one) == ["discipline-judges", "discipline-grounded"]
     written = _subject(at, discipline=example_discipline(numbers=(0, 70)))
-    assert reached(written) == ["discipline-judges"]
+    assert figures(written) == ["discipline-judges"]
     [reads] = [k for k in written["criteria"] if k["criterion"] == "standards/discipline-reads-its-figures"]
     assert reads["reds"][0]["messages"]["en"]["red"].startswith("A rule of the discipline carries a number")
     unseen = _subject(at, documents=[_document("manual", grounded=False), _document("page", grounded=False)])
-    assert reached(unseen) == ["discipline-judges"]
+    assert figures(unseen) == ["discipline-judges"]
 
 
 def test_a_constraint_no_rule_verifies_is_seen_as_such():
@@ -453,3 +457,49 @@ def test_a_constraint_no_rule_verifies_is_seen_as_such():
     assert [k["criterion"] for k in broken["criteria"] if not k["held"]] == ["standards/constraint-is-met"]
     # a constraint nobody looked at (whoever certifies writes observed, a list, empty when it names no rule)
     assert not reached(_subject(at, constraint=example_constraint(observed=False)))
+
+
+def _with_constraint(**kw) -> dict:
+    from furniture_design.standards import example_constraint
+
+    ledger = sp.example_ledger()
+    ledger.children[0].children.append(example_constraint(**kw))
+    return piece_cert(ledger=ledger)
+
+
+def test_a_constraint_the_design_does_not_meet_holds_the_piece_back():
+    """The owner, 2026-11-29, chose: a constraint not met blocks "Its design says what the person asked for" and
+    every level above it, the assembly instructions among them. One no rule verifies holds nothing back."""
+    met = reached(_with_constraint())
+    assert met == reached(piece_cert()) and "piece-settled" in met and "piece-instructions" in met
+    for unmet in ({"broken": 1}, {"untold": 1}):
+        c = _with_constraint(**unmet)
+        assert reached(c) == [], unmet
+        [held_back] = [lv for lv in c["levels"] if lv["level"] == "standards/piece-settled"]
+        assert held_back["blocked_by"] == ["standards/piece-meets-its-constraints"]
+    assert reached(_with_constraint(verified_by=())) == met
+
+
+def test_a_disciplines_formulas_are_certified_by_what_they_rest_on():
+    """A formula (a solver, or a rule that calculates in its own expression) no source backs is kept, and what it
+    rests on is a level: the assistant's own examples; a value a source the server fetched states, which the
+    formula gives back; a proof."""
+    from furniture_design.standards import example_discipline
+
+    at = "disciplines/example-discipline"
+
+    def levels(**kw) -> list[str]:
+        return [lv for lv in reached(_subject(at, discipline=example_discipline(**kw))) if "formula" in lv]
+
+    own = [{"name": "example/fit", "is": "solver", "reproduces": 0, "proven": 0}]
+    assert levels(formulas=own) == []
+    assert "discipline-judges" in reached(_subject(at, discipline=example_discipline(formulas=own)))
+    stated = [{"name": "example/fit", "is": "solver", "reproduces": 1, "proven": 0}]
+    assert levels(formulas=stated) == ["discipline-formulas-sourced"]
+    proven = [{"name": "example/fit", "is": "solver", "reproduces": 0, "proven": 1}]
+    assert levels(formulas=proven) == ["discipline-formulas-proven"]
+    # with no formula of its own (rules that only compare figures), nothing is left to back
+    assert levels(formulas=[]) == ["discipline-formulas-sourced", "discipline-formulas-proven"]
+    one = _subject(at, discipline=example_discipline(formulas=own))
+    [red] = [r for k in one["criteria"] if k["criterion"] == "standards/discipline-formulas-are-sourced" for r in k["reds"]]
+    assert "a source the server fetched" in red["messages"]["en"]["red"]

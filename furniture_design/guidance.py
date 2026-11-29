@@ -135,8 +135,11 @@ def guidance() -> Node:
             a calculation for what an expression cannot work out (a root, a power, a loop); and for each
             rule an example it holds on and a counter-example it must refuse, without which nothing is kept.
             It then judges every draft of the person's pieces beside the installed rules, and its certificate
-            says what it is fit for and what is left to do: go on until its verdicts rest on figures found in
-            documents. Say in the piece's ledger what the piece must satisfy, each as a constraint whose
+            says what it is fit for and what is left to do: go on until each figure is stated by a source the
+            server could fetch. A formula no source backs is kept all the same, and the certificate says what
+            each rests on: your own examples only; a value a source states, which the formula gives back (write
+            the calculation as a solver, the source's worked case as a clause, and a demonstration that names
+            the clause's param as what it expects); or a proof. Say to the person which it is. Say in the piece's ledger what the piece must satisfy, each as a constraint whose
             payload verified_by names the rules that verify it: a constraint no rule verifies is shown as
             such. A tool the field works with (a meter, an iron, a folder) is a tool like any other: add it
             with its maker's clauses and its model, name it in the steps that use it, and show it at work

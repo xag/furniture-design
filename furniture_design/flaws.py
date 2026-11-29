@@ -47,6 +47,7 @@ CRITERIA = {
     "piece-parts-fit": "fits-and-moves",
     "piece-can-be-made": "can-be-made",
     "piece-steps-build-it": "can-be-assembled",
+    "piece-meets-its-constraints": "answers-the-notes",
     "constraint-is-verified": "answers-the-notes",
     "constraint-is-met": "answers-the-notes",
 }
@@ -62,6 +63,7 @@ RULES = {
     "a-pieces-figures-are-those-of-its-model": ("answers-the-notes", F),
     "a-constraint-is-verified-by-a-rule-that-judges-the-piece": ("answers-the-notes", I),
     "a-constraint-is-met": ("answers-the-notes", F),
+    "a-pieces-constraints-are-met": ("answers-the-notes", F),
     "a-beam-is-strong-enough": ("strength", F),
     "a-beam-sags-within-its-limit": ("strength", F),
     "a-part-bends-the-way-its-material-was-tested": ("strength", F),

@@ -296,29 +296,42 @@ def knowledge() -> list[Node]:
         _criterion("discipline-reads-its-figures", "Its rules read their figures and carry none of their own",
                    "consistency", "a-disciplines-rules-carry-no-figure",
                    "a-disciplines-figures-agree-with-what-they-are-read-from", of="discipline"),
-        _criterion("discipline-figures-are-observed", "Every figure was found printed in a document", "reliability",
-                   "a-disciplines-figures-each-rest-on-an-observation", of="discipline"),
-        _criterion("discipline-figures-are-closed", "Every figure rests on two observations that agree",
-                   "reliability", "a-disciplines-figures-each-rest-on-two-observations", of="discipline"),
+        _criterion("discipline-figures-are-observed", "Every figure is stated by a source the server fetched",
+                   "reliability", "a-disciplines-figures-each-rest-on-an-observation", of="discipline"),
+        _criterion("discipline-figures-are-closed", "Every figure is stated by two sources the server fetched, "
+                   "which agree", "reliability", "a-disciplines-figures-each-rest-on-two-observations",
+                   of="discipline"),
+        _criterion("discipline-formulas-are-sourced", "Every formula gives back a value that a source the server "
+                   "fetched states", "reliability", "a-disciplines-formulas-each-give-back-a-stated-value",
+                   of="discipline"),
+        _criterion("discipline-formulas-are-proven", "Every formula is proven", "reliability",
+                   "a-disciplines-formulas-are-each-proven", of="discipline"),
         _criterion("discipline-is-said", "Its rules say what is wrong in every language", "presentation",
                    "a-discipline-says-itself-in-every-language", of="discipline"),
         _level("discipline-judges", "Its rules judge the person's pieces", "discipline-is-proven", of="discipline"),
-        _level("discipline-grounded", "Its verdicts rest on figures found in documents", "discipline-is-proven",
+        _level("discipline-grounded", "Its figures are stated by sources the server fetched", "discipline-is-proven",
                "discipline-is-sourced", "discipline-reads-its-figures", "discipline-figures-are-observed",
                of="discipline"),
+        _level("discipline-formulas-sourced", "Its formulas give back values that sources the server fetched state",
+               "discipline-is-proven", "discipline-formulas-are-sourced", of="discipline"),
+        _level("discipline-formulas-proven", "Its formulas are proven", "discipline-is-proven",
+               "discipline-formulas-are-proven", of="discipline"),
         _level("discipline-shared", "Taken into the shared packages", "discipline-is-proven", "discipline-is-sourced",
                "discipline-reads-its-figures", "discipline-figures-are-observed", "discipline-figures-are-closed",
-               "discipline-is-said", of="discipline"),
+               "discipline-formulas-are-sourced", "discipline-is-said", of="discipline"),
+        _criterion("piece-meets-its-constraints", "The design meets every constraint its notes state", "consistency",
+                   "a-pieces-constraints-are-met", of="piece"),
         _level("piece-settled", "Its design says what the person asked for", "piece-is-explained",
-               "piece-agrees-with-its-ledger", of="piece"),
+               "piece-agrees-with-its-ledger", "piece-meets-its-constraints", of="piece"),
         _level("piece-works", "It holds together and what moves in it works", "piece-is-explained",
-               "piece-agrees-with-its-ledger", "piece-holds-together", "piece-parts-fit", "piece-mechanisms-work",
-               of="piece"),
+               "piece-agrees-with-its-ledger", "piece-meets-its-constraints", "piece-holds-together", "piece-parts-fit",
+               "piece-mechanisms-work", of="piece"),
         _level("piece-buildable", "It can be cut and fastened from what it states", "piece-is-explained",
-               "piece-agrees-with-its-ledger", "piece-holds-together", "piece-parts-fit", "piece-mechanisms-work",
-               "piece-can-be-made", of="piece"),
+               "piece-agrees-with-its-ledger", "piece-meets-its-constraints", "piece-holds-together", "piece-parts-fit",
+               "piece-mechanisms-work", "piece-can-be-made", of="piece"),
         _level("piece-instructions", "Its assembly instructions are shown", "piece-is-explained",
-               "piece-agrees-with-its-ledger", "piece-holds-together", "piece-parts-fit", "piece-mechanisms-work",
+               "piece-agrees-with-its-ledger", "piece-meets-its-constraints", "piece-holds-together", "piece-parts-fit",
+               "piece-mechanisms-work",
                "piece-can-be-made", "piece-steps-build-it", "pages-are-drawn-not-written", "steps-show-how-parts-attach",
                "steps-show-their-parts", of="piece",
                allows=("assembly",)),
@@ -374,22 +387,24 @@ def example_tool(*, documents: tuple[str, ...] = ("manual", "page"), pad: float 
 
 def example_discipline(*, documents: tuple[str, ...] = ("manual", "page"), per: bool = True,
                        rules: tuple[str, ...] = ("a-disc-fits-its-pad",), numbers: tuple[float, ...] = (0, 1),
-                       unsaid: tuple[str, ...] = ()) -> Node:
+                       unsaid: tuple[str, ...] = (), formulas: list[dict] | None = None) -> Node:
     """An example discipline, kept: one figure read from the documents named, and what whoever kept it saw
-    of its rules."""
+    of its rules and of its formulas (by default one solver, which gives back a stated value and is proven)."""
+    seen = [{"name": "example/fit", "is": "solver", "reproduces": 1, "proven": 1}] if formulas is None else formulas
     return Node(id="example-discipline", kind="discipline", name="An example discipline",
                 payload={"judges": "whether a disc is the size of the pad it goes on",
-                         "observed": {"rules": list(rules), "numbers": list(numbers), "unsaid": list(unsaid)}},
+                         "observed": {"rules": list(rules), "numbers": list(numbers), "unsaid": list(unsaid),
+                                      "formulas": seen}},
                 params={"pad_diameter": _read(125.0, "mm", *[f"sources/{d}/data/pad_diameter" for d in documents])},
                 links={"per": [f"sources/{d}/data" for d in documents]} if per else {})
 
 
 def example_constraint(*, verified_by: tuple[str, ...] = ("a-disc-fits-its-pad",), judged: int = 1, broken: int = 0,
-                       observed: bool = True) -> Node:
+                       untold: int = 0, observed: bool = True) -> Node:
     """An example constraint of a piece's ledger, as whoever certifies the piece reads it: what each rule it
     names found on the piece."""
-    seen = [{"rule": r, "defined": True, "judged": judged, "holds": judged - broken, "broken": broken, "untold": 0}
-            for r in verified_by]
+    seen = [{"rule": r, "defined": True, "judged": judged, "holds": judged - broken, "broken": broken,
+             "untold": untold} for r in verified_by]
     return Node(id="the-disc-fits", kind="constraint", name="The disc is the size of the pad.",
                 payload={"verified_by": list(verified_by)} | ({"observed": seen} if observed else {}))
 
@@ -478,7 +493,11 @@ VOCABULARY = [
         "the figures its rules read (a limit, a coefficient), each derived_from the param of a clause that "
         "prints it; it links per to the clauses it is taken from. payload observed is written by whoever "
         "keeps it, never by its author: rules (the names of its rules, each proven), numbers (the numbers "
-        "its rules' expressions carry) and unsaid (the languages one of its rules does not say itself in)."),
+        "its rules' expressions carry), unsaid (the languages one of its rules does not say itself in) and "
+        "formulas (each solver, and each rule that calculates in its own expression: {name, is: solver or "
+        "rule, reproduces: how many values stated by a source the server fetched it gives back, proven: "
+        "how many proofs of it were verified}). A formula no source backs is kept all the same: what it "
+        "rests on is a level of the discipline's certificate."),
         params={"<figure>": "a value its rules read, in its unit, derived_from the clause that prints it"},
         links={"per": "the clauses it is taken from"}),
 ]
@@ -497,6 +516,20 @@ RULES = [
          description="Name in the constraint's payload verified_by the rules that verify it, each a rule that "
                      "is defined and judges something in the piece: an installed rule, or one of a discipline "
                      "added to the person's own package for what no installed rule judges."),
+    Rule(name="a-pieces-constraints-are-met", kind="piece",
+         expr="every(c, nodes('constraint'), superseded(c) or every(o, payload(c, 'observed', ''), "
+              "field(o, 'broken', 0) == 0 and field(o, 'untold', 0) == 0))",
+         description="Change the design until every rule that a constraint of the piece's notes names holds on "
+                     "the piece, and can tell; or, when the constraint no longer stands, supersede it."),
+    Rule(name="a-disciplines-formulas-each-give-back-a-stated-value", kind="discipline",
+         expr="every(f, payload(self, 'observed.formulas', ''), field(f, 'reproduces', 0) > 0)",
+         description="Hold every formula of the discipline to a value a source states: write a calculation as a "
+                     "solver, add the source's worked case as a clause (its answer as a param, with the words it "
+                     "is stated in and an address that can be fetched), and give the solver a demonstration that "
+                     "names that param as what it expects. A formula no source backs is kept all the same."),
+    Rule(name="a-disciplines-formulas-are-each-proven", kind="discipline",
+         expr="every(f, payload(self, 'observed.formulas', ''), field(f, 'proven', 0) > 0)",
+         description="Give a proof of every formula of the discipline that whoever keeps it can verify."),
     Rule(name="a-constraint-is-met", kind="constraint",
          expr="superseded(self) or every(o, payload(self, 'observed', ''), "
               "field(o, 'broken', 0) == 0 and field(o, 'untold', 0) == 0)",
@@ -515,13 +548,13 @@ RULES = [
                      "'<figure>')). Only 0 and 1 are written in an expression."),
     Rule(name="a-disciplines-figures-each-rest-on-an-observation", kind="discipline",
          expr="solve('grounding/thinly_witnessed', self, 1) == 0",
-         description="Derive every figure of the discipline from a clause whose value was found printed in its "
-                     "document: give the words exactly as printed (the clause's payload rows) and an address "
-                     "that can be fetched."),
+         description="Derive every figure of the discipline from a clause of a source the server can fetch, which "
+                     "states that value: give the words exactly as the source states them (the clause's payload "
+                     "rows) and the source's address."),
     Rule(name="a-disciplines-figures-each-rest-on-two-observations", kind="discipline",
          expr="solve('grounding/thinly_witnessed', self) == 0",
-         description="Close every figure of the discipline: derive it from a second publication that prints "
-                     "the same value."),
+         description="Close every figure of the discipline: derive it from a second source the server can fetch, "
+                     "which states the same value."),
     Rule(name="a-disciplines-figures-agree-with-what-they-are-read-from", kind="discipline",
          expr="solve('grounding/disagreeing', self) == 0",
          description="A figure of the discipline and a value it is derived from differ: find which is right (a "
@@ -731,6 +764,17 @@ def _counter_examples() -> list[CounterExample]:
         CounterExample(rule="a-constraint-is-verified-by-a-rule-that-judges-the-piece",
                        nodes=_world(constraint=example_constraint(verified_by=())),
                        because="a constraint that names no rule"),
+        CounterExample(rule="a-pieces-constraints-are-met",
+                       nodes=_piece_case() + [Node(id="unmet", kind="", children=[example_constraint(broken=1)])],
+                       because="a piece whose notes state a constraint that a rule finds it does not meet"),
+        CounterExample(rule="a-disciplines-formulas-each-give-back-a-stated-value",
+                       nodes=_world(discipline=example_discipline(
+                           formulas=[{"name": "example/fit", "is": "solver", "reproduces": 0, "proven": 1}])),
+                       because="a solver held to nothing but its author's own cases"),
+        CounterExample(rule="a-disciplines-formulas-are-each-proven",
+                       nodes=_world(discipline=example_discipline(
+                           formulas=[{"name": "example/fit", "is": "solver", "reproduces": 1, "proven": 0}])),
+                       because="a solver nobody gave a proof of"),
         CounterExample(rule="a-constraint-is-met", nodes=_world(constraint=example_constraint(broken=1)),
                        because="a constraint whose rule does not hold on the piece"),
         CounterExample(rule="a-discipline-is-proven", nodes=_world(discipline=example_discipline(rules=())),
@@ -742,7 +786,7 @@ def _counter_examples() -> list[CounterExample]:
                        because="a rule that compares with 125 written in its expression"),
         CounterExample(rule="a-disciplines-figures-each-rest-on-an-observation",
                        nodes=_world(documents=[_document("manual", grounded=False), _document("page", grounded=False)]),
-                       because="a figure nobody found printed in either document"),
+                       because="a figure the server found stated in neither source"),
         CounterExample(rule="a-disciplines-figures-each-rest-on-two-observations",
                        nodes=_world(example_tool(), discipline=example_discipline(documents=("manual",))),
                        because="a figure read from one publication"),
@@ -851,7 +895,7 @@ def _counter_examples() -> list[CounterExample]:
     ]
 
 
-VERSION = "0.20.0"
+VERSION = "0.21.0"
 
 
 SOLVERS = [SolverDef(name=name, native=True, reads=[""], description=(fn.__doc__ or "").strip().split("\n\n")[0])
@@ -886,11 +930,13 @@ def make_package() -> Package:
             "the knowledge; each kind of part a step brings in carries its letter, and nothing is drawn or set "
             "beyond the edge of a page). And what a discipline a person's own package adds is held to (kind "
             "discipline): each rule proven on an example and a counter-example, the clauses it is taken from "
-            "named, its rules reading their figures and carrying none, each figure found printed in a document, "
-            "each resting on two observations that agree, each rule said in every language; levels: its rules "
-            "judge the person's pieces, its verdicts rest on figures found in documents, it is taken into the "
-            "shared packages. And a constraint of a piece's ledger: verified by a rule that judges the piece, "
-            "and met. The rules grade and refuse nothing."),
+            "named, its rules reading their figures and carrying none, each figure stated by a source the server "
+            "fetched, by two that agree, each formula giving back a value such a source states, each formula "
+            "proven, each rule said in every language; levels: its rules judge the person's pieces, its figures "
+            "are stated by sources the server fetched, its formulas give back values such sources state, its "
+            "formulas are proven, it is taken into the shared packages. And a constraint of a piece's ledger: "
+            "verified by a rule that judges the piece, and met; a piece whose design does not meet a constraint "
+            "of its notes reaches none of its levels. The rules grade and refuse nothing."),
         publisher="xag/furniture-design",
         requires=[CERTIFICATION],
         vocabulary=OWN_VOCABULARY,

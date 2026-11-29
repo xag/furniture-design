@@ -86,15 +86,27 @@ SAY = {
                               "fr": "La discipline nomme les passages d'où elle est tirée"},
     "discipline-reads-its-figures": {"en": "Its rules read their figures and carry none of their own",
                                      "fr": "Ses règles lisent leurs chiffres et n'en portent aucun"},
-    "discipline-figures-are-observed": {"en": "Every figure was found printed in a document",
-                                        "fr": "Chaque chiffre a été trouvé imprimé dans un document"},
-    "discipline-figures-are-closed": {"en": "Every figure rests on two observations that agree",
-                                      "fr": "Chaque chiffre repose sur deux observations qui concordent"},
+    "discipline-figures-are-observed": {"en": "Every figure is stated by a source the server fetched",
+                                        "fr": "Chaque chiffre est donné par une source que le serveur a téléchargée"},
+    "discipline-figures-are-closed": {"en": "Every figure is stated by two sources the server fetched, which agree",
+                                      "fr": "Chaque chiffre est donné par deux sources que le serveur a "
+                                            "téléchargées, et qui concordent"},
+    "discipline-formulas-are-sourced": {"en": "Every formula gives back a value that a source the server fetched "
+                                              "states",
+                                        "fr": "Chaque formule redonne une valeur que donne une source que le "
+                                              "serveur a téléchargée"},
+    "discipline-formulas-are-proven": {"en": "Every formula is proven", "fr": "Chaque formule est démontrée"},
+    "discipline-formulas-sourced": {"en": "Its formulas give back values that sources the server fetched state",
+                                    "fr": "Ses formules redonnent des valeurs que donnent des sources que le "
+                                          "serveur a téléchargées"},
+    "discipline-formulas-proven": {"en": "Its formulas are proven", "fr": "Ses formules sont démontrées"},
+    "piece-meets-its-constraints": {"en": "The design meets every constraint its notes state",
+                                    "fr": "Le meuble respecte chaque contrainte que ses notes énoncent"},
     "discipline-is-said": {"en": "Its rules say what is wrong in every language",
                            "fr": "Ses règles disent ce qui ne va pas dans chaque langue"},
     "discipline-judges": {"en": "Its rules judge the person's pieces", "fr": "Ses règles jugent les meubles de la personne"},
-    "discipline-grounded": {"en": "Its verdicts rest on figures found in documents",
-                            "fr": "Ses verdicts reposent sur des chiffres trouvés dans des documents"},
+    "discipline-grounded": {"en": "Its figures are stated by sources the server fetched",
+                            "fr": "Ses chiffres sont donnés par des sources que le serveur a téléchargées"},
     "discipline-shared": {"en": "Taken into the shared packages", "fr": "Reprise dans les paquets partagés"},
 }
 
@@ -106,6 +118,16 @@ RED = {
     "a-constraint-is-verified-by-a-rule-that-judges-the-piece": {
         "en": "No rule that judges the piece verifies a constraint of its notes.",
         "fr": "Aucune règle qui juge le meuble ne vérifie une contrainte de ses notes."},
+    "a-pieces-constraints-are-met": {"en": "The piece does not meet a constraint of its notes.",
+                                     "fr": "Le meuble ne respecte pas une contrainte de ses notes."},
+    "a-disciplines-formulas-each-give-back-a-stated-value": {
+        "en": "A formula of the discipline rests on the assistant's own examples only: it gives back no value "
+              "that a source the server fetched states.",
+        "fr": "Une formule de la discipline ne repose que sur les exemples de l'assistant : elle ne redonne aucune "
+              "valeur que donne une source que le serveur a téléchargée."},
+    "a-disciplines-formulas-are-each-proven": {
+        "en": "A formula of the discipline is not proven.",
+        "fr": "Une formule de la discipline n'est pas démontrée."},
     "a-constraint-is-met": {"en": "The piece does not meet a constraint of its notes.",
                             "fr": "Le meuble ne respecte pas une contrainte de ses notes."},
     "a-discipline-is-proven": {"en": "The discipline has no rule proven on an example and a counter-example.",
@@ -117,11 +139,12 @@ RED = {
         "en": "A rule of the discipline carries a number of its own instead of reading a figure.",
         "fr": "Une règle de la discipline porte un nombre au lieu de lire un chiffre."},
     "a-disciplines-figures-each-rest-on-an-observation": {
-        "en": "A figure of the discipline was not found printed in a document.",
-        "fr": "Un chiffre de la discipline n'a pas été trouvé imprimé dans un document."},
+        "en": "A figure of the discipline is the assistant's word only: no source the server fetched states it.",
+        "fr": "Un chiffre de la discipline n'est que la parole de l'assistant : aucune source que le serveur a "
+              "téléchargée ne le donne."},
     "a-disciplines-figures-each-rest-on-two-observations": {
-        "en": "A figure of the discipline rests on a single observation.",
-        "fr": "Un chiffre de la discipline ne repose que sur une observation."},
+        "en": "A figure of the discipline is stated by one source only.",
+        "fr": "Un chiffre de la discipline n'est donné que par une seule source."},
     "a-disciplines-figures-agree-with-what-they-are-read-from": {
         "en": "A figure of the discipline differs from the value it is read from.",
         "fr": "Un chiffre de la discipline diffère de la valeur d'où il est lu."},
