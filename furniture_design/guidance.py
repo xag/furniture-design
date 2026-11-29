@@ -166,6 +166,18 @@ def guidance() -> Node:
             [[x, y, z], ...], "w", "h"}, with "dark": true for a grip, switch or slot, and
             "shows": {"param", "of"} on a solid that shows one of the tool's figures (of: diameter, length,
             width, thickness, height, x, y or z). A model that does not draw is no model."""),
+        say("a-machines-settings", "How a cut sets a machine", """
+            A machine a part's cuts are made on (a spindle moulder, a router table, a saw with a fence) states
+            how a cut sets it in its own node, once, for every piece cut on it: payload settings, each {"at": a
+            point of its model on the face the setting is made against (the table's top at the cutter, the
+            fence's face), "takes": "depth" or "width", "max": the most it is set to, written over the tool's
+            params, each derived from a clause}; payload feed, the way a part is fed, [x, y, z] in the model's
+            frame; payload cuts_with, the "id" given to the solid of its model that cuts. A cut's depth is how
+            far it goes into the board from the face it opens on, which lies on the depth's face; its width how
+            far its far side is from the edge it is measured from, which bears on the width's face. The
+            instructions then draw, after a cut step's marks, the machine at work on each cut, in the order the
+            part lists them, with each setting's value for that cut; a machine that states none is drawn as
+            before, its marks alone (a-machines-settings-are-points-of-its-model-and-rest-on-sources)."""),
         say("how-far-a-part-may-sag", "How far a seat or shelf may sag", """
             How far a seat or shelf may sag is not one number: the sources hold every published limit, each a
             clause with what it is written for; none is written for a seat, so a piece authors its own

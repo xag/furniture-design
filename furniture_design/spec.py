@@ -162,6 +162,30 @@ def strip(width: float, saws: dict[str, float | None]) -> list[Node]:
     return [Node(id="tools", kind="", children=tools), Node(id="bench", kind="piece", children=[rail])]
 
 
+TABLE = {"op": "box", "lo": [-300, -200, 800], "hi": [300, 200, 840]}
+CUTTER = {"id": "cutter", "op": "cyl", "at": [0, 0, 780], "axis": "z", "h": 80, "r": 15}
+FENCE = {"op": "box", "lo": [-300, 100, 840], "hi": [300, 130, 900]}
+HEIGHT = {"at": [0, 0, 840], "takes": "depth", "max": "reach"}
+GUIDE = {"at": [0, 100, 870], "takes": "width"}
+
+
+def machine(settings: list | None = None, feed=(-1, 0, 0), cuts_with: str = "cutter",
+            sourced: bool = True) -> list[Node]:
+    """A table 600 x 400 with its top at 840, a cutter standing up through it at its middle (the solid it
+    cuts with, `cutter`), a fence whose face is at y = 100; fed along -x; its param reach, 60, from a maker's
+    clause (`sourced`) or written with no source. Its settings by default: the cutter's height, a point of
+    the table's top, taking a cut's depth, its max the reach; the fence, a point of its face, taking a cut's
+    width."""
+    reach = Quantity(value=60, unit="mm", provenance="derived" if sourced else "design-target",
+                     derived_from=["sources/maker/table"] if sourced else [])
+    payload = {"model": {"parts": [TABLE, CUTTER, FENCE]}, "cuts_with": cuts_with,
+               "settings": [dict(HEIGHT), dict(GUIDE)] if settings is None else settings}
+    if feed is not None:
+        payload["feed"] = list(feed)
+    return [Node(id="tools", kind="", children=[Node(id="table", kind="tool", params={"reach": reach},
+                                                     payload=payload)])]
+
+
 def shim(stock: float | str | None, sheets: int = 1, board: float | None = None) -> list[Node]:
     """A shim 18 x 22 x 35 cut from stock `stock` mm thick (None: it states none; a name: the bench's param
     of that name, `board` mm), of `sheets` sheets."""
@@ -256,6 +280,23 @@ SPEC = {
           because="a stock written over the bench's param board, 19: 19 + 3"),
         d("number", shim(None), ["bench/shim", "stock_thickness"], expect_error="writes no stock_thickness",
           because="a shim that writes no stock is refused, never given 0"),
+    ],
+    "furniture/unset_settings": [
+        d("unset_settings", machine(), ["tools/table"], expect=0,
+          because="the height a point of the table's top, the fence a point of its face, both square to the feed; "
+                  "the height's max its reach, from a maker's clause"),
+        d("unset_settings", machine(settings=[]), ["tools/table"], expect=0,
+          because="a tool that states no settings: nothing to judge"),
+        d("unset_settings", machine(settings=[dict(HEIGHT), {"at": [0, 50, 870], "takes": "width"}]),
+          ["tools/table"], expect=1, because="the fence's point is in the air, 50 in front of its face"),
+        d("unset_settings", machine(settings=[dict(HEIGHT), {"at": [0, 100, 870], "takes": "depth"}]),
+          ["tools/table"], expect=1, because="two settings take a cut's depth: the second is one too many"),
+        d("unset_settings", machine(settings=[{**HEIGHT, "max": 60}, dict(GUIDE)]), ["tools/table"], expect=1,
+          because="a max written as a bare number says nothing of where it comes from"),
+        d("unset_settings", machine(sourced=False), ["tools/table"], expect=1,
+          because="the height's max is the reach, a param written with no source"),
+        d("unset_settings", machine(feed=None, cuts_with="blade"), ["tools/table"], expect=4,
+          because="no feed and no solid called blade: one each, and neither setting can be judged"),
     ],
     "furniture/off_stock": [
         d("off_stock", shim(22), ["bench/shim"], expect=0,

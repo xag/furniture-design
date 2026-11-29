@@ -1157,14 +1157,31 @@ def tool_groups(sc: Scene, tools: list[str], places: dict[str, str] | None) -> l
     return [(p, [t for t in tools if at.get(t) == p]) for p in named] + ([(None, rest)] if rest else [])
 
 
-def _cut_block(pen: Pen, box, step, p, qty: int, brief) -> None:
-    """A part's cut drawn in `box` as its own block of the step (sawing.sawing_frames), noted with the part, how
-    many when more than one (a screen says "1 ×" of nothing), and the saw it shows at work when there is one."""
+def _cut_blocks(pen: Pen, step, p, qty: int, brief) -> list:
+    """A part's cut as blocks of the step, each drawn in a half page given to it: the saw's frames
+    (sawing.sawing_frames), or, for a machine that states how a cut sets it, the marks alone and then the machine
+    at work on its cuts, four to a block (machining.machining_frames). Each is noted with the part, how many when
+    more than one (a screen says "1 ×" of nothing), and the saw or machine it shows at work when there is one."""
+    from .machining import PER_BLOCK, machine_at_work, machining_frames
     from .sawing import SAW, sawing_frames
-    saw = next((t for t in p.tools if t.model and SAW in t.follows), None)
-    pen.note("block", box, step=step.number, part=p.id, **({"count": qty} if qty > 1 else {}),
-             **({"tool": saw.path} if saw else {}))
-    sawing_frames(pen, box, p, qty, brief(saw))
+    machine = machine_at_work(p)
+    saw = machine or next((t for t in p.tools if t.model and SAW in t.follows), None)
+    note = {"step": step.number, "part": p.id, **({"count": qty} if qty > 1 else {}),
+            **({"tool": saw.path} if saw else {})}
+
+    def marks(box, short):
+        pen.note("block", box, **note)
+        sawing_frames(pen, box, p, qty, short)
+    if not machine or brief(machine):
+        return [lambda box: marks(box, brief(saw))]
+
+    def passes(first):
+        def draw(box):
+            pen.note("block", box, **note)
+            machining_frames(pen, box, p, machine, first)
+        return draw
+    # the marks as they are drawn without the machine, then the machine at work, as its node says it is set
+    return [lambda box: marks(box, True)] + [passes(k) for k in range(0, len(p.cuts), PER_BLOCK)]
 
 
 def _work_block(pen: Pen, box, sc: Scene, step, work) -> None:
@@ -1436,15 +1453,15 @@ def assembly_instructions(sc: Scene, path: Path, lang: str = "fr", regions: list
             pen.note("step", (x, y + h - under, w, under), step=step.number, picture=False)
             first = (x, y, w, h - under - 2)
             for p, qty in cut:
-                if first is None:
-                    if slot % 2 == 0:
-                        c.showPage()
-                    else:
-                        pen.line(15, 148, W - 15, 148, 0.2, THIN, [1.5, 1.5])
-                box = first or slots[slot % 2]
-                _cut_block(pen, box, step, p, qty, brief)
-                first = None
-                slot += 1
+                for draw in _cut_blocks(pen, step, p, qty, brief):
+                    if first is None:
+                        if slot % 2 == 0:
+                            c.showPage()
+                        else:
+                            pen.line(15, 148, W - 15, 148, 0.2, THIN, [1.5, 1.5])
+                    draw(first or slots[slot % 2])
+                    first = None
+                    slot += 1
             slot = works_of(step, slot)
             continue
         if step.prepare:
@@ -1465,12 +1482,13 @@ def assembly_instructions(sc: Scene, path: Path, lang: str = "fr", regions: list
             pen.text(x + 2, y + 8 - 4.6 * k, s, 3.6, INK, role="" if drawn else "note", step=step.number)
         slot += 1
         for p, qty in cut:
-            if slot % 2 == 0:
-                c.showPage()
-            else:
-                pen.line(15, 148, W - 15, 148, 0.2, THIN, [1.5, 1.5])
-            _cut_block(pen, slots[slot % 2], step, p, qty, brief)
-            slot += 1
+            for draw in _cut_blocks(pen, step, p, qty, brief):
+                if slot % 2 == 0:
+                    c.showPage()
+                else:
+                    pen.line(15, 148, W - 15, 148, 0.2, THIN, [1.5, 1.5])
+                draw(slots[slot % 2])
+                slot += 1
         slot = works_of(step, slot)
         if grooved:            # the grooving step's pages, drawn to IKEA's rules, after its picture
             from .grooving import grooving_pages

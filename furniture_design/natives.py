@@ -614,6 +614,59 @@ def narrow_margin(tree: Quern, part: str) -> float:
     return width - max(limits, default=0.0)
 
 
+def unset_settings(tree: Quern, tool: str) -> float:
+    """Count: what is wrong with how a tool states that a cut sets it (its payload settings, feed and
+    cuts_with). A tool that states no settings has nothing wrong (0). Otherwise one for a feed that is not a
+    direction (three numbers, not all 0), one for a cuts_with that names no solid of its model (an `id` of one
+    of its parts), and one for each setting that does not take one measure of a cut (takes: depth or width,
+    each measure taken by one setting), whose point (at) lies on no face of its model's other solids square
+    to the feed, or whose max is not written over params of the tool that each rest on a source (a param
+    derived from clauses, or with a source): a figure of a setting carries where it comes from. With no feed
+    or no cutting solid no point can be judged, and each setting counts."""
+    node = get_node(tree, tool)
+    if node is None:
+        raise ValueError(f"no tool at '{tool}'")
+    payload = node.payload or {}
+    settings = payload.get("settings")
+    if not settings:
+        return 0.0
+    from .machining import planes
+    from .scene import _tool
+    wrong = 0
+    feed = payload.get("feed")
+    ok_feed = (isinstance(feed, (list, tuple)) and len(feed) == 3
+               and all(isinstance(v, (int, float)) for v in feed) and any(v for v in feed))
+    wrong += not ok_feed
+    model = payload.get("model") or {}
+    solids = [s.get("id") for s in model.get("parts", []) if isinstance(s, dict)]
+    ok_cutter = bool(payload.get("cuts_with")) and payload.get("cuts_with") in solids
+    wrong += not ok_cutter
+    if not isinstance(settings, list):
+        return float(wrong + 1)
+    drawn = [s for s, _ in planes(_tool(tree, tool))] if ok_feed and ok_cutter else []
+    params = resolve_params(tree, tool)
+    own = (node.params or {})
+    taken: list[str] = []
+    for s in settings:
+        bad = not isinstance(s, dict) or s.get("takes") not in ("depth", "width") or s.get("takes") in taken
+        if not bad:
+            taken.append(s["takes"])
+            bad = not any(s is x for x in drawn)        # its point on no face of the model, square to the feed
+        if not bad and "max" in s:
+            m = s["max"]
+            if not isinstance(m, str):
+                bad = True
+            else:
+                try:
+                    names = compile_expr(m).reads.names
+                except Exception:
+                    names = None
+                bad = not names or any(n not in own or params.get(n) is None
+                                       or not (params[n].derived_from or params[n].source) for n in names)
+        wrong += bad
+    return float(wrong)
+
+
 def misfit_closings(tree: Quern, piece: str) -> float:
     """Count: the joints the piece's assembly steps close against their connector. A step (its
     payload `steps`, a `prepare` step aside) that closes a joint and brings one of its parts in
@@ -886,6 +939,7 @@ NATIVES = {
     "furniture/side": side,
     "furniture/number": payload_number,
     "furniture/misfit_closings": misfit_closings,
+    "furniture/unset_settings": unset_settings,
 }
 
 

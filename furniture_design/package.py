@@ -193,7 +193,18 @@ VOCABULARY = [
         "working point (a tip, the middle of a sole or a pad) at the origin and Z away from that surface: a "
         "step of a piece that lists it under works draws it there, on the part and the face the step says). "
         "test_recess (mm): how far under the surface a connector "
-        "sits in a test groove cut at the right depth."),
+        "sits in a test groove cut at the right depth. A machine that a part's cuts are made on (a spindle "
+        "moulder, a router table, a saw with a fence) states how a cut sets it, as data: payload settings, "
+        "each {at: a point of its model, on the face the setting is made against (a table's top, a fence's "
+        "face), takes: the measure of a cut it is set to, depth (into the board's thickness from the face the "
+        "cut opens on, which lies on that face) or width (across the board's face, from the edge the cut is "
+        "measured from, which bears on that face, to the cut's far side), max: when stated, the most it is "
+        "set to, written over params of the tool, each derived from a clause}; payload feed, the way a part "
+        "is fed, a direction in its model's frame; payload cuts_with, the id of the solid of its model that "
+        "cuts (a solid of model parts may carry an id). The assembly instructions then draw, after a step's "
+        "marks, the machine at work on each cut in the order the part lists them: the board on it, the "
+        "cutting solid set to the cut, the way it is fed, and each setting's value for that cut in a close-up "
+        "tied to its point."),
         params={"kerf": "mm, the width its blade takes out",
                 "min_part_width": "mm, the narrowest part it cuts",
                 "max_kerf": "mm, the widest blade it takes",
@@ -351,6 +362,14 @@ RULES = [
          description="A part with cuts names the tools that cut them, and each of those tools "
                      "rests on clauses that say how it is used, so the instructions tell how "
                      "to make the cut and not only where it is."),
+    Rule(name="a-machines-settings-are-points-of-its-model-and-rest-on-sources", kind="tool",
+         expr="solve('furniture/unset_settings', self) == 0",
+         description="A tool that states how a cut sets it (payload settings) states the way a part is fed "
+                     "(feed) and the solid of its model it cuts with (cuts_with); each setting takes one "
+                     "measure of a cut (depth or width, each taken by one), is a point of a face of its model "
+                     "square to the feed, and writes its max, when it states one, over params of the tool that "
+                     "rest on sources (furniture/unset_settings), so the instructions draw it at work on each "
+                     "cut from its model, set to the cut's measures."),
     Rule(name="a-part-is-sawn-with-a-saw-that-states-its-cut", kind="part",
          expr="every(t, linked(self, 'sawn_with'), "
               "(states(t, 'kerf') or states(t, 'max_kerf')) and len(linked(t, 'per')) > 0)",
@@ -552,7 +571,7 @@ def _cabinet(clearance_mm: float, rh_max: float) -> list[Node]:
 
 
 def _joinery(*, thickness: float = 18, width: float = 300, tool: str = "tools/groove-cutter",
-             setting: str = "S-1", cited: bool = True) -> tuple[Node, list[Node], Node]:
+             setting: str = "S-1", cited: bool = True, fence_at: tuple = (0, 100, 870)) -> tuple[Node, list[Node], Node]:
     """An invented maker's catalogue (copyrighted: cited, not quoted), the connector and the
     tool it describes, and a box whose two sides it joins at the corner, surface cut."""
     catalogue = Node(id="example-catalogue", kind="source", name="An example maker's catalogue",
@@ -608,6 +627,10 @@ def _joinery(*, thickness: float = 18, width: float = 300, tool: str = "tools/gr
                                    params={"kerf": Quantity(value=2.2, unit="mm", provenance="published"),
                                            "max_cut_depth": Quantity(value=55, unit="mm",
                                                                      provenance="published")}))
+    router_data = "sources/example-catalogue/router-data"
+    catalogue.children.append(Node(id="router-data", kind="clause",
+                                   payload={"locator": "the router table's technical data"},
+                                   params={"cutter_reach": Quantity(value=60, unit="mm", provenance="published")}))
     shop_rules = "sources/example-catalogue/cutting-service"
     catalogue.children.append(Node(id="cutting-service", kind="clause",
                                    payload={"locator": "the cutting service's rules"},
@@ -628,7 +651,21 @@ def _joinery(*, thickness: float = 18, width: float = 300, tool: str = "tools/gr
                            "does": "cuts the boards it sells to the customer's sizes"},
                   params={"min_part_width": Quantity(value=350, unit="mm", provenance="derived",
                                                      derived_from=[f"{shop_rules}/min_part_width"])},
-                  links={"per": [shop_rules], "refuses": ["materials/birch-yellow"]})]
+                  links={"per": [shop_rules], "refuses": ["materials/birch-yellow"]}),
+             # a machine that states how a cut sets it: the cutter's height above its table and its fence
+             Node(id="example-router-table", kind="tool", name="Example router table",
+                  payload={"maker": "an example maker", "does": "cuts rebates along a part's edge",
+                           "model": {"parts": [{"op": "box", "lo": [-300, -200, 800], "hi": [300, 200, 840]},
+                                               {"id": "cutter", "op": "cyl", "at": [0, 0, 780], "axis": "z",
+                                                "h": 80, "r": 15},
+                                               {"op": "box", "lo": [-300, 100, 840], "hi": [300, 130, 900],
+                                                "dark": True}]},
+                           "settings": [{"at": [0, 0, 840], "takes": "depth", "max": "cutter_reach"},
+                                        {"at": list(fence_at), "takes": "width"}],
+                           "feed": [-1, 0, 0], "cuts_with": "cutter"},
+                  params={"cutter_reach": Quantity(value=60, unit="mm", provenance="derived",
+                                                   derived_from=[f"{router_data}/cutter_reach"])},
+                  links={"per": [router_data]})]
 
     def side(id_: str) -> Node:
         return Node(id=id_, kind="part", links={"uses": ["materials/birch-yellow"]},
@@ -745,6 +782,10 @@ def _counter_examples() -> list[CounterExample]:
                        nodes=_world(cut_with="tools/drill"),
                        because="a notch said to be cut with a drill no clause says how to use: the "
                                "instructions could say where the notch is, not how to make it"),
+        CounterExample(rule="a-machines-settings-are-points-of-its-model-and-rest-on-sources",
+                       nodes=_world(fence_at=(0, 50, 870)),
+                       because="a router table whose fence setting is a point 50 mm in front of its fence, in "
+                               "the air: the board could not be drawn bearing on it"),
         CounterExample(rule="a-part-is-sawn-with-a-saw-that-states-its-cut",
                        nodes=_world(sawn_with="tools/drill"),
                        because="a side said to be cut out with a tool that states no cut: the cutting "
@@ -852,7 +893,7 @@ def written_at(name: str) -> str:
     return ""
 
 
-VERSION = "0.45.0"
+VERSION = "0.46.0"
 
 
 def make_package() -> Package:
@@ -872,7 +913,7 @@ def make_package() -> Package:
             "stability cases (furniture/tipping_cases); a part bends within its longtime sag "
             "limit (Wood Handbook Eq. 9-2 to 9-4 and its creep guidance, furniture/deflection, with no shear term for a panel whose modulus was measured on the panel); a part is strong enough (Eq. 9-13 against the near-minimum modulus of rupture over the Handbook's factor for 10-year duration of load and safety); a part bends the way its material's values were measured; a seat carries the light-service sidethrust of GSA's FNAE-80-214A through a panel in the push's plane (furniture/sideways_margin); a part that swells and "
             "shrinks with the air has room to (Eq. 13-3, the moisture content of its climate from "
-            "Eq. 4-5, kind climate), and is judged only where that equation holds; a joint is cut with a tool its connector takes, at its setting, in parts thick and wide enough for it (kinds tool, connector, joint; a maker's products are data in a package of their own); a part with cuts is cut with tools that rest on clauses saying how they are used; a part is cut out of its board with saws that state, from their makers' clauses, the width they take out (which the cutting sheet leaves between parts) and that cut through each of its sheets, and no narrower than or of a material its saws refuse (a shop's cutting service's rules, furniture/narrow_margin); a part that states the stock it is cut from has a side that thick (furniture/off_stock); an assembly step brings each part in square to the face of every joint it closes whose connector engages square, never sliding it along that face (furniture/misfit_closings). The rules carry no "
+            "Eq. 4-5, kind climate), and is judged only where that equation holds; a joint is cut with a tool its connector takes, at its setting, in parts thick and wide enough for it (kinds tool, connector, joint; a maker's products are data in a package of their own); a part with cuts is cut with tools that rest on clauses saying how they are used; a part is cut out of its board with saws that state, from their makers' clauses, the width they take out (which the cutting sheet leaves between parts) and that cut through each of its sheets, and no narrower than or of a material its saws refuse (a shop's cutting service's rules, furniture/narrow_margin); a part that states the stock it is cut from has a side that thick (furniture/off_stock); an assembly step brings each part in square to the face of every joint it closes whose connector engages square, never sliding it along that face (furniture/misfit_closings); a machine that states how a cut sets it states each setting as a point of its model taking a cut's depth or width, its feed and the solid it cuts with, any most it is set to resting on its maker's clauses (furniture/unset_settings). The rules carry no "
             "number a source states: limits and properties are read from the knowledge base. "
             "Every published shelf and beam deflection limit found is a clause a design chooses its own "
             "sag limit from; none is a requirement every part is held to."),

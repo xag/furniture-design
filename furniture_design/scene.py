@@ -56,6 +56,16 @@ class Tool:
     cites: list[tuple[str, str]]   # each clause it rests on: (its source, its locator)
     model: dict | None = None  # its solids, for the drawings (lineart.solids), when it has them
     follows: list[str] = field(default_factory=list)  # the general tools whose method it follows
+    settings: list[dict] = field(default_factory=list)  # its payload settings: each {at, takes, max}
+    feed: tuple[float, float, float] | None = None   # its payload feed: the way a part is fed, in its model's frame
+    cuts_with: str = ""        # its payload cuts_with: the id of the solid of its model that cuts
+
+    @property
+    def sets(self) -> bool:
+        """Whether it states how a cut sets it (machining.machine_at_work draws it so): settings, a feed and a
+        model holding the solid it cuts with."""
+        return bool(self.settings and self.feed and self.model and self.cuts_with
+                    and any(s.get("id") == self.cuts_with for s in self.model.get("parts", [])))
 
 
 @dataclass
@@ -464,8 +474,13 @@ def _tool(tree: Quern, path: str) -> Tool:
         source = get_node(tree, ref.rsplit("/", 1)[0])
         short = (source.payload or {}).get("identifier") or source.name or source.id
         cites.append((short, (clause.payload or {}).get("locator", clause.id)))
-    return Tool(path, node.name or node.id, (node.payload or {}).get("say", {}), cites,
-                (node.payload or {}).get("model"), list((node.links or {}).get("follows", [])))
+    payload = node.payload or {}
+    feed = payload.get("feed")
+    return Tool(path, node.name or node.id, payload.get("say", {}), cites,
+                payload.get("model"), list((node.links or {}).get("follows", [])),
+                [s for s in payload.get("settings") or [] if isinstance(s, dict)],
+                tuple(float(v) for v in feed) if isinstance(feed, (list, tuple)) and len(feed) == 3 else None,
+                str(payload.get("cuts_with") or ""))
 
 
 def _seat_methods(tree: Quern, joint: Joint, links: dict) -> None:
@@ -617,6 +632,13 @@ def scene(tree: Quern, piece: str) -> Scene:
                 said.append(name)
                 keys.append(w["tool"])
                 tool_paths[name] = w["tool"]
+        for p in parts:            # a machine that states how a cut sets it is drawn at work on the cuts: the step needs it
+            if p.cuts and p.id in (s.get("cuts") or []):
+                for t in p.tools:
+                    if t.sets and t.name not in said:
+                        said.append(t.name)
+                        keys.append(t.path)
+                        tool_paths[t.name] = t.path
         steps.append(Step(i, s.get("text", ""), add, list(s.get("joints", [])),
                           bool(s.get("prepare", False)), said, coming,
                           list(s.get("split", [])), list(s.get("cuts", [])), str(s.get("builds") or ""), wholes, keys,
