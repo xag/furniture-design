@@ -51,3 +51,16 @@ def test_a_section_already_there_and_the_cut_that_fits_it_follow_one_measure():
     assert read() == ([(25, 200), (25, 115)], (25, 115))
     piece.params["rebate_depth"] = _mm(27)
     assert read() == ([(27, 200), (27, 115)], (27, 115))
+
+
+def test_the_advice_on_drawing_a_document_says_which_document_it_draws():
+    """Whoever looks at a page can be told which advice is about it: each advice on drawing says its document
+    (payload draws), the others say none."""
+    draws = {}
+    for n in guidance().children:
+        if n.payload.get("draws"):
+            draws.setdefault(n.payload["draws"], []).append(n.id)
+    assert set(draws) == {"design", "assembly", "cutting"}
+    assert {"drawing-assembly-instructions", "a-steps-picture"} <= set(draws["assembly"])
+    assert draws["design"] == ["drawing-plans"] and draws["cutting"] == ["drawing-cutting-sheet"]
+    assert "draws" not in next(n for n in guidance().children if n.id == "a-piece-is-data").payload

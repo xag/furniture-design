@@ -15,10 +15,12 @@ from quern.tree import Node
 GUIDANCE = "guidance"
 
 
-def say(id_: str, name: str, text: str, *about: str) -> Node:
+def say(id_: str, name: str, text: str, *about: str, draws: str = "") -> Node:
     """One guidance: `name` is what it is about, in a few words; `text` its sentences; `about` the
-    paths of the nodes it speaks of."""
-    return Node(id=id_, kind="guidance", name=name, payload={"text": " ".join(text.split())},
+    paths of the nodes it speaks of; `draws` the document it says how to draw (design, assembly or cutting),
+    so that whoever looks at a page of that document can be told which advice is about it."""
+    return Node(id=id_, kind="guidance", name=name,
+                payload={"text": " ".join(text.split()), **({"draws": draws} if draws else {})},
                 links={"about": list(about)} if about else {})
 
 
@@ -153,7 +155,7 @@ def guidance() -> Node:
             back, left or right, "at": [u, v], where on that face, each from 0 to 1 across it}]. The
             instructions draw the tool's model on that face, in a block of its own after the step's picture:
             the model's origin, the tool's working point, at that place, and its Z out of the face. A tool
-            with no model is named and not drawn."""),
+            with no model is named and not drawn.""", draws="assembly"),
         say("a-steps-picture", "How a step's picture is drawn", """
             The instructions draw each step's picture from the model: the whole piece, what comes in pulled
             back along its way in. Look at each page (see_document), and where a picture does not show what
@@ -167,7 +169,7 @@ def guidance() -> Node:
             picture); "hides": [ids of parts already there], left out (a part in front of the place);
             "from": [azimuth, elevation] in degrees, where it is seen from (a place seen from behind). They
             name parts and joints, never places on the page, so they hold when the piece changes. Draw the
-            documents again after each one and look at the step."""),
+            documents again after each one and look at the step.""", draws="assembly"),
         say("where-the-rules-are-written", "Where a rule or a calculation is written", """
             The kinds, rules and calculations of furniture@ and furniture-standards@ are the code of the public
             repository https://github.com/xag/furniture-design (furniture_design/package.py, standards.py and
@@ -194,7 +196,7 @@ def guidance() -> Node:
             far its far side is from the edge it is measured from, which bears on the width's face. The
             instructions then draw, after a cut step's marks, the machine at work on each cut, in the order the
             part lists them, with each setting's value for that cut; a machine that states none is drawn as
-            before, its marks alone (a-machines-settings-are-points-of-its-model-and-rest-on-sources)."""),
+            before, its marks alone (a-machines-settings-are-points-of-its-model-and-rest-on-sources).""", draws="assembly"),
         say("how-far-a-part-may-sag", "How far a seat or shelf may sag", """
             How far a seat or shelf may sag is not one number: the sources hold every published limit, each a
             clause with what it is written for; none is written for a seat, so a piece authors its own
@@ -208,13 +210,13 @@ def guidance() -> Node:
             step that lists in joints the joints whose grooves it cuts gets pages of their own, the machine's
             settings drawn on it, then per kind of joint the two parts marked across the joint from their
             reference face, the machine on each part drawn from its model, and the jig drilling the access
-            holes. List there every joint whose grooves the step cuts."""),
+            holes. List there every joint whose grooves the step cuts.""", draws="assembly"),
         say("holes-are-drawn", "A step that drills or marks for a joint", """
             A step that brings in no part, closes no joint and cuts nothing has no picture: the instructions set
             its sentence alone. A step that drills, marks or plugs the holes of a joint before it is closed (the
             holes through a fixing plate, the plugs in a wall) is a preparation step (prepare: true) that lists
             that joint in joints and the parts it works on in add: its picture draws those parts with a mark where
-            each of the joint's connectors goes (its positions). The step that closes the joint lists it again."""),
+            each of the joint's connectors goes (its positions). The step that closes the joint lists it again.""", draws="assembly"),
         say("drawing-assembly-instructions", "Drawing a piece's assembly instructions", """
             Assembly instructions are for the person who builds, in any language: pictures, not sentences. On A4
             pages, first the piece whole with its name and overall size; then what is needed: each kind of part
@@ -226,16 +228,16 @@ def guidance() -> Node:
             the step closes, what fastens it, where it goes and how many (a glue: the face it bonds). A step that
             cuts, drills or marks shows the part and the marks, a tool where it helps. Draw from the model's sizes
             to scale, and print nothing the model does not say.""", "sources/agrawala-2003",
-            "sources/ikea-why-only-pictures"),
+            "sources/ikea-why-only-pictures", draws="assembly"),
         say("drawing-plans", "Drawing a piece's plans", """
             The plans are for whoever checks and cuts the piece: on A3 sheets, the piece in three flat views
             (front, side, top) to one scale, with its overall sizes and the sizes between its parts; a list of
             the parts by letter with their size, material and count; then each part on its own, its cuts sized
-            from its edges; and the design's notes, which are its ledger."""),
+            from its edges; and the design's notes, which are its ledger.""", draws="design"),
         say("drawing-cutting-sheet", "Drawing a piece's cutting sheet", """
             The cutting sheet is for a shop's cutting service: on A4, each panel to buy with its size and
             material, the parts laid out on it with their letter and size, the way the grain runs, and the width
-            the saw takes between them."""),
+            the saw takes between them.""", draws="cutting"),
         say("one-language", "The language a piece is made in", """
             A piece is made in one language. Write its ledger's entries, and the text in the piece (names,
             steps, notes), in that language, whatever language the person writes in; the notes' headings, the
