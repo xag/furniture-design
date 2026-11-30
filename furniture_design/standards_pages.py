@@ -172,8 +172,8 @@ def steps_repeating(tree: Quern, piece: str) -> float:
 
 def steps_unlettered(tree: Quern, piece: str) -> float:
     """How many kinds of part a step brings in carry no letter in its picture: the letter the page of what
-    is needed gives that kind. An assembly brought in whole carries none: its parts carried theirs when it
-    was put together. A step drawn before the drawing noted its letters is judged as before, until drawn
+    is needed gives that kind. An assembly brought in whole has no letter of its own: its parts carried
+    theirs when it was put together, and the picture draws them beside it again. A step drawn before the drawing noted its letters is judged as before, until drawn
     again."""
     return float(len(_unlettered(tree, piece)))
 

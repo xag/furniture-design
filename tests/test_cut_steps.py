@@ -24,7 +24,8 @@ STEPS = [{"cuts": ["left"]}, {"cuts": ["top"]},
          {"add": ["plate", "batten"], "direction": {"plate": "front", "batten": "front"}}]
 
 
-def _tree() -> Quern:
+def _tree(steps=None, skirting=False) -> Quern:
+    """`skirting`: the plate and the batten are an assembly of their own, to put together aside."""
     t = Quern(vocabulary=PACKAGE.vocabulary, rules=PACKAGE.rules, solvers=PACKAGE.solvers)
     t.root.children = [n.model_copy(deep=True) for n in EXAMPLES]
     t.get("tools").children.append(Node(id="panel-saw", kind="tool", name="A panel saw",
@@ -45,8 +46,9 @@ def _tree() -> Quern:
                [([0, 14.5, 0], [1200, 7.5, 25]), ([0, 3, 25], [1200, 19, 31.5])])
     plate = part("plate", [1200, 2, 38], [0, -2, 0])
     batten = part("batten", [1080, 13, 25], [0, 0, 7])
-    t.get("pieces").children.append(Node(id="lining", kind="piece", payload={"steps": STEPS},
-                                         children=[wall, left, top, plate, batten]))
+    last = [Node(id="skirting", kind="assembly", name="Skirting", children=[plate, batten])] if skirting else [plate, batten]
+    t.get("pieces").children.append(Node(id="lining", kind="piece", payload={"steps": steps or STEPS},
+                                         children=[wall, left, top, *last]))
     return t
 
 
@@ -56,8 +58,15 @@ class Drawn:
     regions noted, and the parts each step's picture brings in."""
 
     def __init__(self, monkeypatch, tmp_path, tree=None):
-        self.texts, self.circles, self.regions, self.pictures = [], [], [], []
+        self.texts, self.circles, self.regions, self.pictures, self.lines = [], [], [], [], []
         real_text, real_circle, real_picture = sheets.Pen.text, sheets.Pen.circle, sheets._assembly_picture
+        real_line = sheets.Pen.line
+
+        def line(pen, x1, y1, x2, y2, w=0.25, color=sheets.INK, dash=None):
+            self.lines.append({"page": pen.c.getPageNumber() - 1, "a": (x1, y1), "b": (x2, y2), "color": color,
+                               "dash": dash, "n": len(self.regions)})
+            return real_line(pen, x1, y1, x2, y2, w, color, dash)
+        monkeypatch.setattr(sheets.Pen, "line", line)
 
         def text(pen, x, y, s, size=3.0, color=sheets.INK, anchor="start", bold=False, angle=0, **k):
             if not angle and str(s).strip():
@@ -92,6 +101,7 @@ class Drawn:
                 x0, t0, x1, t1 = self.regions[k]["box"]
                 frames.append((x0, 297 - t1, x1, 297 - t0))
                 j = k + 1
+        self.block_lines = [ln for ln in self.lines if i < ln["n"] < j]
         return (self.regions[i]["page"], frames, [t for t in self.texts if i < t["n"] < j],
                 [c for c in self.circles if i < c["n"] < j])
 
@@ -173,3 +183,65 @@ def test_a_cuts_frame_is_as_wide_and_as_tall_as_what_it_shows(monkeypatch, tmp_p
     assert (x1 - x0) < 0.6 * 180 and (x1 - x0) < (y1 - y0)
     assert (b1 - b0) < 0.75 * 118 and (b1 - b0) < (a1 - a0)
     assert not [r for r in d.regions if r["kind"] == "block" and "count" in r]
+
+
+def _through(box, a, b):
+    """Whether the line from a to b runs through the box."""
+    n = max(2, int(math.dist(a, b) / 0.2) + 1)
+    return any(box[0] < a[0] + (b[0] - a[0]) * i / n < box[2] and box[1] < a[1] + (b[1] - a[1]) * i / n < box[3]
+               for i in range(n + 1))
+
+
+def test_no_line_of_a_distance_runs_through_a_distance(monkeypatch, tmp_path):
+    """A distance or a depth is read whole: no dimension line, extension line or depth arrow of its frame runs
+    through its text (feedback mIu2nV7QNA7lANyjEYEr, 2026-11-29: "quelques cotes se chevauchent encore sur les
+    pièces étroites et longues"; on a board 400 wide rebated along an edge, the extension lines of 25 mm ran
+    through 19.5 mm, and each depth's arrow ran up through its own figure)."""
+    d = Drawn(monkeypatch, tmp_path)
+    for part in ("left", "top"):
+        _, _, texts, _ = d.block(part)
+        sizes = [t for t in texts if t["s"].endswith(" mm")]
+        thin = [ln for ln in d.block_lines if ln["color"] == sheets.DIM]
+        assert sizes and thin
+        for t in sizes:
+            for ln in thin:
+                assert not _through(t["box"], ln["a"], ln["b"]), (part, t["s"], ln["a"], ln["b"])
+
+
+BENCH = [{"cuts": ["left"]}, {"cuts": ["top"]}, {"add": ["left"], "direction": {"left": "front"}},
+         {"add": ["top"], "direction": {"top": "front"}},
+         {"add": ["plate"], "builds": "skirting"},
+         {"add": ["batten"], "builds": "skirting", "direction": {"batten": "back"}},
+         {"add": ["skirting"], "direction": {"skirting": "front"}}]
+
+
+def _arrows(d, step):
+    """The dashed lines a step's picture draws from what comes in to where it goes."""
+    i = next(k for k, r in enumerate(d.regions) if r["kind"] == "step" and r["step"] == step)
+    return [ln for ln in d.lines if ln["n"] == i and ln["dash"] == [2, 1.2]]
+
+
+def test_the_first_part_of_an_assembly_put_together_aside_has_no_arrow(monkeypatch, tmp_path):
+    """The step that lays down the first part of an assembly put together aside has nothing to bring it to: the
+    part is drawn where it lies, with its letter and no arrow; the next part of the assembly has its arrow
+    (feedback mIu2nV7QNA7lANyjEYEr: "la première étape (celle qui ne pose qu'une pièce) montre la pièce seule
+    avec une flèche vers le haut qui ne mène nulle part")."""
+    d = Drawn(monkeypatch, tmp_path, _tree(BENCH, skirting=True))
+    first = next(r for r in d.regions if r["kind"] == "step" and r["step"] == 5)
+    assert first["brings"] == ["plate"] and first["shows"] == [] and first["guided"] == []
+    assert len(first["lettered"]) == 1 and not _arrows(d, 5)
+    second = next(r for r in d.regions if r["kind"] == "step" and r["step"] == 6)
+    assert second["guided"] == ["batten"] and len(_arrows(d, 6)) == 1
+
+
+def test_an_assembly_brought_in_whole_shows_its_parts_letters(monkeypatch, tmp_path):
+    """An assembly put in place in one piece is drawn with the letters of its parts beside it, which say what
+    the thing coming in is, and one arrow (feedback mIu2nV7QNA7lANyjEYEr: "quand un sous-ensemble est posé
+    d'un bloc, il n'a pas de lettre dans le dessin")."""
+    d = Drawn(monkeypatch, tmp_path, _tree(BENCH, skirting=True))
+    marks = {p.id: p.mark for p in d.sc.parts}
+    whole = next(r for r in d.regions if r["kind"] == "step" and r["step"] == 7)
+    assert whole["wholes"] == ["skirting"] and sorted(whole["brings"]) == ["batten", "plate"]
+    assert sorted(whole["lettered"]) == sorted({marks["plate"], marks["batten"]}) and len(whole["lettered"]) == 2
+    assert len(_arrows(d, 7)) == 1
+

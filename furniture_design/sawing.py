@@ -400,17 +400,25 @@ def _spans(face: Face):
     return out
 
 
+def _crosses(box, a, b, gap=0.5) -> bool:
+    """Whether the line from a to b on paper runs through `box` (x0, y0, x1, y1), or within `gap` of it."""
+    n = max(2, int(math.dist(a, b) / 0.4) + 1)
+    return any(box[0] - gap < a[0] + (b[0] - a[0]) * i / n < box[2] + gap
+               and box[1] - gap < a[1] + (b[1] - a[1]) * i / n < box[3] + gap for i in range(n + 1))
+
+
 def _dim_items(W, face: Face, taken: list, gap=10.0):
     """The dimension lines of _spans on paper, each distance on its own line, the shortest nearest its edge,
     set off from the board by a fixed distance on paper, and where each one's text goes: beside its line, or,
     for a line that runs up the paper, past the outermost line of its edge; slid along the line until it meets
-    no box of `taken` (which it joins)."""
+    no box of `taken` (which it joins) and no line of any distance, its own and its extension lines included.
+    Where no such place is within reach it is set clear of the boxes alone, as it was before lines counted."""
     sz = face.size2
     spans = _spans(face)
     rows: dict = {}
     for q in sorted(spans, key=lambda q: q[4] - q[3]):
         rows.setdefault(q[1:3], []).append(q)
-    items = []
+    items, drafts, lines = [], [], []
     for (o, near), group in rows.items():
         for row, (i, _, _, start, end) in enumerate(group):
             edge = 0.0 if near else sz[o]
@@ -440,19 +448,30 @@ def _dim_items(W, face: Face, taken: list, gap=10.0):
                 anchor = "middle"
                 d = off + 4.0
             mid = ((ea[0] + eb[0]) / 2, (ea[1] + eb[1]) / 2)
-            box = None
-            for t in [0.0] + [s_ * k * 3.0 for k in range(1, 16) for s_ in (1, -1)]:
+            short = 7.0 if math.dist(pa, pb) < 9 else 0.0     # a short distance's line runs on past its arrows
+            lines.append(((pa[0] - vx * short, pa[1] - vy * short), (pb[0] + vx * short, pb[1] + vy * short)))
+            lines += [((e[0] + ox * 1.0, e[1] + oy * 1.0), (e[0] + ox * (off + 1.8), e[1] + oy * (off + 1.8)))
+                      for e in (ea, eb)]
+            drafts.append((ea, eb, pa, pb, ox, oy, off, vx, vy, label, anchor, d, mid))
+    for ea, eb, pa, pb, ox, oy, off, vx, vy, label, anchor, d, mid in drafts:
+        slides = [0.0] + [s_ * k * 3.0 for k in range(1, 16) for s_ in (1, -1)]
+        box = None
+        for clear_of_lines in (True, False):
+            for t in slides:
                 x, y = mid[0] + ox * d + vx * t, mid[1] + oy * d + vy * t - 1.2
                 cand = _text_box(x, y, label, TEXT, anchor)
-                if not any(_meets(cand, b, 0.6) for b in taken):
+                if (not any(_meets(cand, b, 0.6) for b in taken)
+                        and not (clear_of_lines and any(_crosses(cand, a, b) for a, b in lines))):
                     box = cand
                     break
-            if box is None:
-                x, y = mid[0] + ox * d, mid[1] + oy * d - 1.2
-                box = _text_box(x, y, label, TEXT, anchor)
-            taken.append(box)
-            items.append({"ea": ea, "eb": eb, "pa": pa, "pb": pb, "o": (ox, oy), "off": off,
-                          "text": (x, y, label, anchor), "box": box})
+            if box is not None:
+                break
+        if box is None:
+            x, y = mid[0] + ox * d, mid[1] + oy * d - 1.2
+            box = _text_box(x, y, label, TEXT, anchor)
+        taken.append(box)
+        items.append({"ea": ea, "eb": eb, "pa": pa, "pb": pb, "o": (ox, oy), "off": off,
+                      "text": (x, y, label, anchor), "box": box})
     return items
 
 
@@ -776,7 +795,7 @@ def _section_panel(pen, box, sec, spot) -> float:
             pen.line(at, bottom - 0.8, at, top + 0.8, 0.2, INK, [0.8, 0.6])
     for cx, tx, ty, label, depth in labels:
         y1 = top - depth * k
-        pen.line(cx, y1, cx, ty + 2.0, 0.18, DIM)
+        pen.line(cx, y1, cx, ty - 0.9, 0.18, DIM)       # up to under its depth, not through it
         pen.arrowhead(cx, y1, 0, -1, 1.2, DIM)
         pen.arrowhead(cx, top, 0, 1, 1.2, DIM)
         pen.text(tx, ty, label, 2.6, DIM, "middle", bold=True)

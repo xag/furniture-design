@@ -1030,7 +1030,8 @@ def _assembly_picture(pen: Pen, sc: Scene, placed_ids: list[str], new_ids: list[
     """The state after this step: what was already there in white (the parts earlier steps brought in, and
     what the piece is fixed to: sc.existing), the new parts darker,
     pulled back along the way they come in, arrows to where they go, and the connectors
-    of the joints the step closes. Returns where it was placed and what it shows: the parts
+    of the joints the step closes. A part brought in while nothing is there yet is drawn in place, with no
+    arrow. Returns where it was placed and what it shows: the parts
     already there (shows), those brought in (brings) and the letters they carry (kinds), the letters drawn
     beside them (lettered), the assemblies brought in whole (wholes), those of
     them drawn with a line to where they go (guided), the joints the step closes (closes) and those
@@ -1059,7 +1060,9 @@ def _assembly_picture(pen: Pen, sc: Scene, placed_ids: list[str], new_ids: list[
     offsets = {}
     for p in new:
         d = directions.get(p.id) or _away(sc, p)
-        offsets[p.id] = tuple(k * explode for k in d)
+        # with nothing there yet to bring it to (the first part of an assembly put together aside), a part is
+        # drawn where it is, with no line: a line led from it to nowhere
+        offsets[p.id] = tuple(k * explode for k in d) if old else (0.0, 0.0, 0.0)
     shown = old + new
     boxes = _boxes(shown, offsets)
     fill = lambda k, sh: _tone(sh, NEW) if k in new_ids else Color(1 - 0.1 * sh, 1 - 0.1 * sh, 1 - 0.1 * sh)  # noqa: E731
@@ -1121,8 +1124,10 @@ def _assembly_picture(pen: Pen, sc: Scene, placed_ids: list[str], new_ids: list[
                       b[0] - a[0], b[1] - a[1], 3.2)
         guided.append(p.id)
     lettered, spots = [], []
-    for p in new:      # each kind of part brought in carries its letter, as on the page of what is needed
-        if p.id in wholes or not p.mark or p.mark in lettered:
+    # each kind of part brought in carries its letter, as on the page of what is needed; the parts of an assembly
+    # brought in whole carry theirs too, which say what the thing coming in is
+    for p in new:
+        if not p.mark or p.mark in lettered:
             continue
         u, v = placed(tuple(c + k for c, k in zip(p.centre, offsets[p.id])))
         u += 5
