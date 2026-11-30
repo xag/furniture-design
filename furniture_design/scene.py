@@ -361,6 +361,7 @@ class Step:
     wholes: dict[str, str] = field(default_factory=dict)   # part id -> the assembly it comes in with, whole
     keys: list[str] = field(default_factory=list)   # by tool, its path when the step names it by path, else ""
     works: list[Work] = field(default_factory=list)   # the tools it shows at work on a part
+    picture: dict = field(default_factory=dict)   # how its picture is drawn where it says so (payload picture)
 
 
 def place_of(keys, places: dict | None) -> str | None:
@@ -642,7 +643,7 @@ def scene(tree: Quern, piece: str) -> Scene:
         steps.append(Step(i, s.get("text", ""), add, list(s.get("joints", [])),
                           bool(s.get("prepare", False)), said, coming,
                           list(s.get("split", [])), list(s.get("cuts", [])), str(s.get("builds") or ""), wholes, keys,
-                          works))
+                          works, dict(s.get("picture") or {})))
     info = {k: payload[k] for k in ("version", "authors", "date", "project", "use", "description")
             if k in payload}
     info["instructions"] = payload.get("instructions", "full")

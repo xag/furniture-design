@@ -154,6 +154,20 @@ def guidance() -> Node:
             instructions draw the tool's model on that face, in a block of its own after the step's picture:
             the model's origin, the tool's working point, at that place, and its Z out of the face. A tool
             with no model is named and not drawn."""),
+        say("a-steps-picture", "How a step's picture is drawn", """
+            The instructions draw each step's picture from the model: the whole piece, what comes in pulled
+            back along its way in. Look at each page (see_document), and where a picture does not show what
+            the step does, say how it is drawn in the step itself, payload steps, key "picture", each key left
+            out drawn as before: "frame": {"on": [part ids], "margin": mm}, the picture is cut to those parts
+            with that much around them, and the whole is drawn small beside it with the frame marked on it
+            (a small part lost in a picture of the whole piece); "closeups": [{"of": a part's or a joint's
+            id, "radius": mm}], each a circle that draws that place larger, as it is once the step is done,
+            tied to the place by a line (where a part bears, where a fastener goes); "apart": mm, how far
+            what comes in is drawn from where it goes (an arrow too short to see, a part drawn off the
+            picture); "hides": [ids of parts already there], left out (a part in front of the place);
+            "from": [azimuth, elevation] in degrees, where it is seen from (a place seen from behind). They
+            name parts and joints, never places on the page, so they hold when the piece changes. Draw the
+            documents again after each one and look at the step."""),
         say("where-the-rules-are-written", "Where a rule or a calculation is written", """
             The kinds, rules and calculations of furniture@ and furniture-standards@ are the code of the public
             repository https://github.com/xag/furniture-design (furniture_design/package.py, standards.py and

@@ -16,6 +16,8 @@ French by default (`lang`), since the people building read French; the words are
 
 from __future__ import annotations
 
+from contextlib import contextmanager
+
 import datetime as dt
 import math
 from pathlib import Path
@@ -135,6 +137,7 @@ class Pen:
         # (text()), or None; a canvas that carries them (drawn_regions, drawn_words) gives them to its pens
         self.regions = getattr(c, "drawn_regions", None)
         self.words = getattr(c, "drawn_words", None)
+        self._cut = False   # drawing is cut to a shape (cut_to): what falls outside is not on the page
 
     def note(self, kind: str, box, blank=None, **info):
         """When regions are kept, note that a picture of `kind` is drawn in `box` (x, y, w, h in mm from the
@@ -147,9 +150,39 @@ class Pen:
         self.regions.append({"kind": kind, "page": self.c.getPageNumber() - 1, "box": flip(*box),
                              **({"blank": flip(*blank)} if blank else {}), **info})
 
+    @contextmanager
+    def cut_to(self, x, y, w=None, h=None, r=None, quiet=False):
+        """Draw only what falls in the rectangle (x, y, w, h), or in the circle of radius `r` at (x, y), mm:
+        what is drawn beyond is cut off, and is no spill. `quiet`: what is drawn notes no region either (a
+        second drawing of things the picture already notes)."""
+        c, held, regions = self.c, self._cut, self.regions
+        c.saveState()
+        path = c.beginPath()
+        if r is None:
+            path.rect(x * mm, y * mm, w * mm, h * mm)
+        else:
+            path.circle(x * mm, y * mm, r * mm)
+        c.clipPath(path, stroke=0, fill=0)
+        self._cut = True
+        if quiet:
+            self.regions = None
+        try:
+            yield
+        finally:
+            self._cut, self.regions = held, regions
+            c.restoreState()
+
+    def ring(self, x, y, r, w=0.5, color=INK):
+        """A circle's outline, nothing filled."""
+        self.c.setStrokeColor(color)
+        self.c.setLineWidth(w * mm)
+        self.c.circle(x * mm, y * mm, r * mm, fill=0, stroke=1)
+
     def _seen(self, *pts) -> bool:
         """Whether every point (mm) is on the paper. When regions are kept and one is not, note it once
         for the page (a region of kind spill): something is drawn beyond the edge."""
+        if self._cut:
+            return True
         w, h = (v / mm for v in self.c._pagesize)
         if all(-0.5 <= x <= w + 0.5 and -0.5 <= y <= h + 0.5 for x, y in pts):
             return True
@@ -306,6 +339,14 @@ def _fit(boxes, view, x, y, w, h, scale=None, pad=0.0):
     ox = x + (w - (u1 - u0) * s) / 2
     oy = y + (h - (v1 - v0) * s) / 2
     return Placed(view, s, ox, oy, (u0, v0))
+
+
+def _fit_around(boxes, view, x, y, w, h, margin=0.0, pad=0.0):
+    """A Placed that fits `boxes` and `margin` mm of what is around them in the paper rectangle, centred."""
+    u0, v0, u1, v1 = _extent(boxes, view)
+    u0, v0, u1, v1 = u0 - margin, v0 - margin, u1 + margin, v1 + margin
+    s = min((w - 2 * pad) / max(u1 - u0, 1), (h - 2 * pad) / max(v1 - v0, 1))
+    return Placed(view, s, x + (w - (u1 - u0) * s) / 2, y + (h - (v1 - v0) * s) / 2, (u0, v0))
 
 
 def draw_parts(pen: Pen, placed: Placed, parts: list[Part], *, fill_for=None, offsets=None,
@@ -985,7 +1026,7 @@ def _tool_badge(pen: Pen, x, y, name: str) -> float:
 
 def _assembly_picture(pen: Pen, sc: Scene, placed_ids: list[str], new_ids: list[str],
                       joints: list, directions: dict, box, explode: float, aside: bool = False,
-                      wholes: dict | None = None):
+                      wholes: dict | None = None, picture: dict | None = None):
     """The state after this step: what was already there in white (the parts earlier steps brought in, and
     what the piece is fixed to: sc.existing), the new parts darker,
     pulled back along the way they come in, arrows to where they go, and the connectors
@@ -994,15 +1035,25 @@ def _assembly_picture(pen: Pen, sc: Scene, placed_ids: list[str], new_ids: list[
     beside them (lettered), the assemblies brought in whole (wholes), those of
     them drawn with a line to where they go (guided), the joints the step closes (closes) and those
     whose connectors are drawn (fastened), how much of each part brought in is left to see (visible)
-    and of the parts already there taken together (context). `aside`: the step puts an assembly together
+    and of the parts already there taken together (context), and, where the step said so, what the
+    picture is cut to (framed) and the places drawn larger (closeups). `aside`: the step puts an assembly together
     away from the piece, so what the piece is fixed to is not in the picture. `wholes` (part id -> the
     assembly it comes in with): those parts come in as one thing, of one kind, the assembly's, with one
-    line to where it goes, and each shows as much as the one of them that shows most."""
-    wholes = wholes or {}
-    view = lw.axonometric()
+    line to where it goes, and each shows as much as the one of them that shows most.
+    `picture` is what the step says of its own picture, each key left out drawn as before: `from`
+    [azimuth, elevation] in degrees, where it is seen from; `hides`, ids of things already there to leave
+    out; `apart`, mm, how far what comes in is drawn from where it goes; `frame` {"on": ids, "margin": mm},
+    the things the picture is cut to, with that much around them, the whole then drawn small in a corner
+    with the frame marked on it; `closeups` [{"of": a part's or a joint's id, "radius": mm}], each a circle
+    that draws that place larger, as it is once the step is done, tied to the place by a line."""
+    wholes, picture = wholes or {}, picture or {}
+    view = lw.axonometric(*picture["from"]) if picture.get("from") else lw.axonometric()
+    explode = float(picture.get("apart", explode))
+    hidden = set(picture.get("hides") or ())
     moving_ids = [i for i in new_ids if i in directions] or list(new_ids)
     old = ([] if aside else sc.existing) + [p for p in sc.parts
                                             if p.id in placed_ids or (p.id in new_ids and p.id not in moving_ids)]
+    old = [p for p in old if p.id not in hidden]
     new = [p for p in sc.parts if p.id in moving_ids]
     new_ids = moving_ids
     offsets = {}
@@ -1011,16 +1062,43 @@ def _assembly_picture(pen: Pen, sc: Scene, placed_ids: list[str], new_ids: list[
         offsets[p.id] = tuple(k * explode for k in d)
     shown = old + new
     boxes = _boxes(shown, offsets)
-    placed = _fit(boxes, view, *box, pad=10)
     fill = lambda k, sh: _tone(sh, NEW) if k in new_ids else Color(1 - 0.1 * sh, 1 - 0.1 * sh, 1 - 0.1 * sh)  # noqa: E731
-    draw_parts(pen, placed, shown, fill_for=fill, offsets=offsets, line=0.35)
-    for j in joints:
-        moving = next((i for i in j.parts if i in new_ids), None)
-        fixed = next((i for i in j.parts if i not in new_ids), None)
-        off = (0, 0, 0) if fixed in placed_ids or fixed is None else offsets.get(fixed, (0, 0, 0))
-        draw_slots(pen, placed, j.positions, j.along_axis, j.normal_axis, off, size=j.size)
-        if j.bonded:
-            draw_bond(pen, placed, j, off)
+
+    def paint(at: Placed, apart: bool = True, line: float = 0.35):
+        """The parts and what fastens the joints, placed by `at`; not `apart`: as they are once the step is done."""
+        draw_parts(pen, at, shown, fill_for=fill, offsets=offsets if apart else None, line=line)
+        for j in joints:
+            fixed = next((i for i in j.parts if i not in new_ids), None)
+            off = (0, 0, 0) if fixed in placed_ids or fixed is None or not apart else offsets.get(fixed, (0, 0, 0))
+            draw_slots(pen, at, j.positions, j.along_axis, j.normal_axis, off, size=j.size)
+            if j.bonded:
+                draw_bond(pen, at, j, off)
+
+    frame = picture.get("frame") or {}
+    home = _boxes(shown)
+    on = {k: boxes[k] for k in frame.get("on") or () if k in boxes}
+    on.update({k + "@home": home[k] for k in list(on)})     # where each goes as well as where it is drawn
+    closeups = list(picture.get("closeups") or ())
+    x, y, w, h = box
+    # the close-ups have the right of the box to themselves, one under the other, smaller where they would not all fit
+    R = min(CLOSEUP, (h - 2 - 4 * (len(closeups) - 1)) / (2 * len(closeups))) if closeups else 0
+    right = R * 2 + 6 if closeups else 0
+    if on:
+        placed = _fit_around(on, view, x + LOCATOR[0] + 3, y, w - LOCATOR[0] - 3 - right, h,
+                             margin=float(frame.get("margin", 0)), pad=2)
+        with pen.cut_to(x + LOCATOR[0] + 3, y, w - LOCATOR[0] - 3 - right, h):
+            paint(placed)
+        _locator(pen, boxes, shown, view, (x + LOCATOR[0] + 3, y, w - LOCATOR[0] - 3 - right, h), placed,
+                 (x, y + h - LOCATOR[1]))
+    else:
+        placed = _fit(boxes, view, x, y, w - right, h, pad=10)
+        paint(placed)
+    said = {}      # what the step said of its picture and the picture drew
+    if on:
+        said["framed"] = [k for k in frame["on"] if k in boxes]
+    drawn = [close["of"] for k, close in enumerate(closeups) if _closeup(pen, sc, paint, placed, close, box, k, R)]
+    if drawn:
+        said["closeups"] = drawn
     guided = []
     lined = set()
     for p in new:
@@ -1061,7 +1139,58 @@ def _assembly_picture(pen: Pen, sc: Scene, placed_ids: list[str], new_ids: list[
                     "lettered": lettered, "wholes": sorted({wholes[p.id] for p in new if p.id in wholes}),
                     "closes": [j.id for j in joints], "fastened": [j.id for j in joints if j.positions or j.bonded],
                     "visible": {p.id: max(left.get(q.id, 0.0) for q in new if wholes.get(q.id, q.id) == wholes.get(p.id, p.id))
-                                for p in new}, "context": context}
+                                for p in new}, "context": context, **said}
+
+
+LOCATOR = (34.0, 26.0)   # mm: the whole drawn small beside a picture cut to some of it
+CLOSEUP = 21.0           # mm: the radius of a close-up's circle, at most
+
+
+def _locator(pen: Pen, boxes: dict, shown: list, view, box, placed: Placed, at) -> None:
+    """The whole picture drawn small at `at` (its bottom left), with what `placed` frames in `box` marked on it."""
+    x, y, w, h = box
+    lx, ly = at
+    lw_, lh = LOCATOR
+    small = _fit(boxes, view, lx, ly, lw_, lh, pad=1.5)
+    pen.rect(lx, ly, lw_, lh, fill=white, stroke=THIN, lw_=0.2)
+    with pen.cut_to(lx, ly, lw_, lh, quiet=True):
+        draw_parts(pen, small, shown, fill_for=lambda k, sh: Color(1 - 0.06 * sh, 1 - 0.06 * sh, 1 - 0.06 * sh),
+                   offsets=None, line=0.12)
+        corners = []
+        for px, py in ((x, y), (x + w, y + h)):      # the framed rectangle, in the view's own plane, set on the small one
+            u = placed.origin[0] + (px - placed.ox) / placed.s
+            v = placed.origin[1] + (py - placed.oy) / placed.s
+            corners.append(small.pt((u, v)))
+        (ax, ay), (bx, by) = corners
+        ax, ay, bx, by = max(ax, lx + 0.4), max(ay, ly + 0.4), min(bx, lx + lw_ - 0.4), min(by, ly + lh - 0.4)
+        pen.rect(ax, ay, bx - ax, by - ay, fill=None, stroke=MARK, lw_=0.5)
+
+
+def _closeup(pen: Pen, sc: Scene, paint, placed: Placed, close: dict, box, k: int, R: float) -> bool:
+    """A circle of radius `R` at the right of `box`, the k-th from the top, that draws the place `close` names larger, as it
+    is once the step is done, a ring on that place in the picture and a line from one to the other. Whether it
+    drew one: a close-up of nothing the piece holds draws nothing."""
+    target = next((p.centre for p in sc.parts + sc.existing if p.id == close.get("of")), None)
+    if target is None:
+        j = next((j for j in sc.joints if j.id == close.get("of")), None)
+        if j is None:
+            return False
+        spots = j.positions or [tuple((a + b) / 2 for a, b in zip(j.face_lo, j.face_hi))]
+        target = spots[0]
+    x, y, w, h = box
+    radius = float(close.get("radius", 60))
+    cx, cy = x + w - R - 1, y + h - R - 1 - k * (2 * R + 4)
+    at = Placed(placed.view, R / radius, cx, cy, placed.view.to2d(target))
+    pen.circle(cx, cy, R, fill=white, stroke=white, w=0)
+    with pen.cut_to(cx, cy, r=R, quiet=True):
+        paint(at, apart=False, line=0.45)
+    pen.ring(cx, cy, R, 0.6)
+    tx, ty = placed(target)
+    r = max(1.6, radius * placed.s)
+    pen.ring(tx, ty, r, 0.4)
+    n = math.dist((tx, ty), (cx, cy)) or 1
+    pen.line(tx + (cx - tx) * r / n, ty + (cy - ty) * r / n, cx - (cx - tx) * R / n, cy - (cy - ty) * R / n, 0.3, INK)
+    return True
 
 
 def _away(sc: Scene, p: Part):
@@ -1470,11 +1599,12 @@ def assembly_instructions(sc: Scene, path: Path, lang: str = "fr", regions: list
         else:
             if step.builds:    # an assembly put together aside: only its own parts are in the picture
                 _placed, shown = _assembly_picture(pen, sc, built.setdefault(step.builds, []), step.add, joints,
-                                                   step.direction, pic, explode, aside=True)
+                                                   step.direction, pic, explode, aside=True,
+                                                   picture=step.picture)
                 built[step.builds] += step.add
             else:
                 _placed, shown = _assembly_picture(pen, sc, placed_ids, step.add, joints, step.direction, pic, explode,
-                                                   wholes=step.wholes)
+                                                   wholes=step.wholes, picture=step.picture)
                 placed_ids += step.add
             pen.note("step", pic, step=step.number, **shown)
         drawn = step.add or step.joints or step.cuts or step.prepare
