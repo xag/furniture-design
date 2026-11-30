@@ -186,9 +186,9 @@ def guidance() -> Node:
             not yet, what to do, in the standards' own words: go on until it is certified, in the same
             conversation, without being asked. A value counts as observed only when the words printed are found
             in its source's document with that value: give each clause payload rows ({param: the words as
-            printed}) and an address the document can be fetched from. A figure derived_from two documents, or
-            from a document and the figure of another tool it must equal ("tools/<id>/<param>": the disc a
-            sander takes), rests on two observations."""),
+            printed}) and an address the document can be fetched from. One document that prints a figure is
+            enough: its maker prints it in one place, and a copy of that page is not a second observation. Where
+            two documents print different values, find which is right and correct the figure."""),
         say("certifying-a-pieces-design", "A piece's design is certified with its ledger", """
             What is hinged is a motion too (type turn: the line it turns about, where that line is, and how
             far it turns, in degrees): a turning part is held when that line lies on it and on the part that
@@ -235,8 +235,6 @@ def knowledge() -> list[Node]:
                    "a-tools-figures-are-in-order", "a-tools-figures-agree-with-what-they-are-read-from"),
         _criterion("tool-figures-are-observed", "Every figure was found printed in a document", "reliability",
                    "a-tools-figures-each-rest-on-an-observation"),
-        _criterion("tool-figures-are-closed", "Every figure rests on two observations that agree", "reliability",
-                   "a-tools-figures-each-rest-on-two-observations"),
         _level("tool-listed", "Shown, drawn, in a person's tools", "tool-is-identified", "tool-is-drawn"),
         _level("tool-cuts-parts", "Its figures are read by a piece's checks", "tool-is-identified", "saw-states-its-cut",
                "tool-figures-are-consistent", "tool-figures-are-observed"),
@@ -244,7 +242,7 @@ def knowledge() -> list[Node]:
                "tool-is-drawn", "tool-drawing-is-true", "tool-is-said", "tool-figures-are-consistent"),
         _level("tool-shared", "Taken into the shared packages", "tool-is-identified", "tool-is-drawn",
                "tool-drawing-is-true", "tool-is-said", "saw-states-its-cut", "tool-figures-are-consistent",
-               "tool-figures-are-observed", "tool-figures-are-closed"),
+               "tool-figures-are-observed"),
         _criterion("piece-is-explained", "Every sentence of the piece's purpose is answered by a decision that names "
                    "what realises it", "completeness", "a-pieces-purpose-is-answered",
                    "a-pieces-decisions-name-what-realises-them", of="piece"),
@@ -588,11 +586,6 @@ RULES = [
          expr="solve('grounding/thinly_witnessed', self, 1) == 0",
          description="Derive every figure from a clause whose value was found printed in its document: give the "
                      "words exactly as printed (the clause's payload rows) and an address that can be fetched."),
-    Rule(name="a-tools-figures-each-rest-on-two-observations", kind="tool",
-         expr="solve('grounding/thinly_witnessed', self) == 0",
-         description="Close every figure: derive it from a second document of its maker that prints it (the "
-                     "product page, the data sheet, a parts or accessories list), or from the figure of "
-                     "another tool it must equal (the disc a sander takes, the hose a port takes)."),
     Rule(name="a-tools-figures-agree-with-what-they-are-read-from", kind="tool",
          expr="solve('grounding/disagreeing', self) == 0",
          description="A figure and a value it is derived from differ: find which is right (a unit, another "
@@ -815,8 +808,6 @@ def _counter_examples() -> list[CounterExample]:
         CounterExample(rule="a-tools-figures-each-rest-on-an-observation",
                        nodes=_world(documents=[_document("manual", grounded=False), _document("page", grounded=False)]),
                        because="a pad diameter nobody found printed in either document"),
-        CounterExample(rule="a-tools-figures-each-rest-on-two-observations", nodes=_world(example_tool(documents=("manual",))),
-                       because="every figure read from one manual: one reading each"),
         CounterExample(rule="a-tools-figures-agree-with-what-they-are-read-from",
                        nodes=_world(documents=[_document("manual"), _document("page", 150.0)]),
                        because="the manual prints 125 and the product page 150"),
@@ -898,7 +889,7 @@ def _counter_examples() -> list[CounterExample]:
     ]
 
 
-VERSION = "0.21.1"
+VERSION = "0.22.0"
 
 
 SOLVERS = [SolverDef(name=name, native=True, reads=[""], description=(fn.__doc__ or "").strip().split("\n\n")[0])
@@ -915,7 +906,7 @@ def make_package() -> Package:
             "What a tool's entry is held to for each use it may be put to, as criteria and levels a certificate "
             "is run from (quern.certify). Criteria: the tool is identified, drawn, its drawing true to its "
             "figures, said in every language, a saw's cut and depth stated, its figures consistent, each found "
-            "printed in a document, each resting on two observations that agree. Levels: shown in a person's "
+            "printed in a document. Levels: shown in a person's "
             "tools, cuts the parts of a piece, drawn at work in assembly instructions, taken into the shared "
             "packages. And what a piece's design is held to: every sentence of its purpose answered by a decision "
             "of its ledger that names what realises it, the numbers the ledger states given by the model, every part "

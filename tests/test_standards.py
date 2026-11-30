@@ -23,21 +23,23 @@ def reached(c: dict) -> list[str]:
 
 def test_the_package_passes_the_publish_gate(tmp_path):
     log = validate_package(PACKAGE, tmp_path, standards.library())
-    assert any("a-tools-figures-each-rest-on-two-observations" in line for line in log)
+    assert any("a-tools-figures-each-rest-on-an-observation" in line for line in log)
 
 
 def test_a_tool_read_from_two_documents_with_a_true_model_reaches_every_level():
     assert reached(cert()) == ["tool-listed", "tool-cuts-parts", "tool-in-instructions", "tool-shared"]
 
 
-def test_a_tool_read_from_one_manual_is_used_where_it_is_fit_and_told_what_closes_it():
-    """One document vouches for each figure: it cuts parts and is drawn, and is not taken into the shared
-    packages; the red is the rule's own sentence and the figures it counted."""
+def test_a_tool_read_from_one_document_reaches_every_level():
+    """One document that prints each figure is enough for every use, the shared packages included: a maker prints
+    a figure in one place, and a copy of that page is not a second observation (the owner's report of 2026-11-30:
+    "Requiring two sources for every tool figure is excessive", "One maker document the server can read should be
+    enough"). Documents that disagree are still named (the next tests), and a source with no authority enters the
+    knowledge only verified (furniture-design's a-clause-with-no-authority-is-verified)."""
     c = cert(example_tool(documents=("manual",)))
-    assert reached(c) == ["tool-listed", "tool-cuts-parts", "tool-in-instructions"]
-    [closed] = [k for k in c["criteria"] if k["criterion"] == "standards/tool-figures-are-closed"]
-    [red] = closed["reds"]
-    assert red["says"].startswith("Close every figure") and "pad_diameter: 1 of 2 (sources/manual)" in red["why"]
+    assert reached(c) == ["tool-listed", "tool-cuts-parts", "tool-in-instructions", "tool-shared"]
+    assert all(k["held"] for k in c["criteria"])
+    assert not any("closed" in k["criterion"] for k in c["criteria"])
 
 
 def test_a_tool_without_a_model_is_not_drawn_and_still_cuts_parts():
@@ -59,12 +61,14 @@ def test_a_document_that_prints_another_value_is_named():
 
 
 def test_the_levels_are_data_a_tree_may_replace():
-    """A stricter standard, the same runner: the list level now asks for closed figures too."""
+    """A stricter standard, the same runner: the list level now asks for figures found printed too."""
     [branch] = standards.knowledge()
     for node in branch.children:
         if node.id == "tool-listed":
-            node.links["requires"].append("standards/tool-figures-are-closed")
-    assert "tool-listed" not in reached(cert(example_tool(documents=("manual",)), standards=branch))
+            node.links["requires"].append("standards/tool-figures-are-observed")
+    unseen = [_document("manual", grounded=False), _document("page", grounded=False)]
+    assert "tool-listed" in reached(cert(documents=unseen))
+    assert "tool-listed" not in reached(cert(documents=unseen, standards=branch))
 
 
 # --- a piece's design -------------------------------------------------------------------------

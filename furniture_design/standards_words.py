@@ -26,8 +26,6 @@ SAY = {
                                     "fr": "Les chiffres de l'outil ne se contredisent pas"},
     "tool-figures-are-observed": {"en": "Every figure was found printed in a document",
                                   "fr": "Chaque chiffre a été trouvé imprimé dans un document"},
-    "tool-figures-are-closed": {"en": "Every figure rests on two observations that agree",
-                                "fr": "Chaque chiffre repose sur deux observations qui concordent"},
     "tool-listed": {"en": "Shown, drawn, in a person's tools", "fr": "Montré, dessiné, parmi les outils d'une personne"},
     "tool-cuts-parts": {"en": "Its figures are read by a piece's checks",
                         "fr": "Ses chiffres servent aux vérifications d'un meuble"},
@@ -170,9 +168,6 @@ RED = {
     "a-tools-figures-each-rest-on-an-observation": {
         "en": "A figure of the tool was not found printed in a document.",
         "fr": "Un chiffre de l'outil n'a été trouvé imprimé dans aucun document."},
-    "a-tools-figures-each-rest-on-two-observations": {
-        "en": "A figure of the tool rests on one observation only.",
-        "fr": "Un chiffre de l'outil ne repose que sur une seule observation."},
     "a-tools-figures-agree-with-what-they-are-read-from": {
         "en": "A figure of the tool differs from the value it is read from.",
         "fr": "Un chiffre de l'outil diffère de la valeur d'où il est lu."},
