@@ -695,34 +695,24 @@ def _sheet_general(c: Canvas, sc: Scene, L: dict, sheets: int):
     _view_dims(pen, left, sc, 1, 2, side_v="right")
     _view_dims(pen, top, sc, 0, 1, chain_h=False, chain_v=False)
     # three-quarter view with the parts' letters
+    # to the right of the view from the left and of its dimensions, above the title block, whatever the piece's size
     axo = lw.axonometric()
-    ax_box = (240, 50, 165, 88)
+    ax_x = max(240.0, fx + size[0] * s + 40 + size[1] * s + 30)
+    ax_box = (ax_x, 50, W - 15 - ax_x, H - 30 - 50)
     placed = _fit(boxes, axo, *ax_box, pad=18)
     draw_parts(pen, placed, sc.parts, fill_for=lambda k, sh: _tone(sh), line=0.3)
-    pen.text(ax_box[0] + 4, ax_box[1] + ax_box[3] - 2, L["axo"], 3.2, INK, bold=True)
-    _balloons(pen, placed, sc)
-    _frame(pen, W, H, sc, 1, sheets, L["general"], s, L)
-
-
-def _balloons(pen: Pen, placed: Placed, sc: Scene):
-    seen = set()
-    cx = sum(placed(p.centre)[0] for p in sc.parts) / len(sc.parts)
-    cy = sum(placed(p.centre)[1] for p in sc.parts) / len(sc.parts)
+    u0, v0, u1, v1 = _extent(boxes, axo)
+    left, top_ = placed.pt((u0, v1))
+    pen.text(max(ax_box[0] + 2, left - 14), min(ax_box[1] + ax_box[3] - 2, top_ + 14), L["axo"], 3.2, INK, bold=True)
+    # each kind of part's letter outside the parts, tied to its part by a leader line, within the view's room
+    outlines = {k: _outline(placed, b) for k, b in boxes.items()}
+    lettered, taken, lines = set(), [], []
     for p in sc.parts:
-        if p.mark in seen:
-            continue
-        seen.add(p.mark)
-        # aim at the middle of the face the part shows most: its top if it has one in view
-        tip = placed((p.centre[0], p.centre[1], p.hi[2])) if p.size[2] < min(p.size[:2]) else \
-            placed((p.centre[0], p.lo[1], p.centre[2])) if p.size[1] < min(p.size[0], p.size[2]) \
-            else placed((p.lo[0], p.centre[1], p.centre[2]))
-        dx, dy = tip[0] - cx, tip[1] - cy
-        n = (dx * dx + dy * dy) ** 0.5 or 1
-        bx, by = tip[0] + dx / n * 22, tip[1] + dy / n * 22
-        pen.line(tip[0], tip[1], bx, by, 0.2, INK)
-        pen.circle(tip[0], tip[1], 0.6, fill=INK)
-        pen.circle(bx, by, 4, fill=white, w=0.35)
-        pen.text(bx, by - 1.4, p.mark, 4, INK, "middle", bold=True)
+        if p.mark and p.mark not in lettered:
+            lettered.add(p.mark)
+            letter_beside(pen, p.mark, outlines[p.id], [o for k, o in outlines.items() if k != p.id], [], taken, lines,
+                          ax_box, placed(p.centre), r=4)
+    _frame(pen, W, H, sc, 1, sheets, L["general"], s, L)
 
 
 def _fitted(text: str, size: float, width: float, bold: bool = False) -> float:
@@ -752,8 +742,14 @@ def _parts_table(pen: Pen, x: float, y: float, rows: list[list[str]], widths: li
 
 
 def _part_face_axes(p: Part):
+    """A part's length, width and thickness axes: its thickness is its smallest side, unless it states the stock
+    it is cut from (stock_thickness): then it is the side nearest its sheets times that stock, as natives.board
+    reads it, and its face is its two other sides."""
     order = sorted(range(3), key=lambda i: p.size[i], reverse=True)
-    return order[0], order[1], order[2]   # length, width, thickness axes
+    if p.stock is not None:
+        t = min(order, key=lambda i: abs(p.size[i] - p.stock * p.sheets))
+        order = [i for i in order if i != t] + [t]
+    return order[0], order[1], order[2]
 
 
 def _part_drawing(pen: Pen, sc: Scene, p: Part, x, y, w, h, L: dict):
@@ -866,10 +862,10 @@ def _sheet_parts(c: Canvas, sc: Scene, L: dict, sheets: int) -> int:
     qty = {m: sum(pp.sheets for pp in sc.parts if pp.mark == m) for m in {p.mark for p in sc.parts}}
     rows = []
     for p in distinct:
-        dims = sorted(p.size, reverse=True)
+        dims = p.board()       # its face and the thickness of one of its sheets, read from its stock when it states one
         size = {"size": [p.path]}
         rows.append([p.mark, (p.name, {"name": p.path}), str(qty[p.mark]), (_fmt(dims[0]), size),
-                     (_fmt(dims[1]), size), (_fmt(dims[2] / p.sheets), size),
+                     (_fmt(dims[1]), size), (_fmt(dims[2]), size),
                      (p.material_name, {"material": [p.path]}),
                      L["grain_along"] if p.grain else ""])
     pen.text(18, H - 22, L["parts"], 5, INK, bold=True)
@@ -1184,6 +1180,11 @@ def _assembly_picture(pen: Pen, sc: Scene, placed_ids: list[str], new_ids: list[
     on.update({k + "@home": home[k] for k in list(on)})     # where each goes as well as where it is drawn
     closeups = list(picture.get("closeups") or ())
     x, y, w, h = box
+    if "closeups" not in picture and not on:
+        # a part the picture of the whole would draw under SMALL_PART mm long is a dot: where it goes is drawn
+        # larger beside the picture, as a step that asks for a close-up has it (feedback xmkScTBjwHsv1NhSXOHf)
+        whole = _fit(boxes, view, x, y, w, h, pad=10).s
+        closeups = [{"of": p.id, "radius": 1.6 * max(p.size)} for p in new if max(p.size) * whole < SMALL_PART][:3]
     # the close-ups have the right of the box to themselves, one under the other, smaller where they would not all fit
     R = min(CLOSEUP, (h - 2 - 4 * (len(closeups) - 1)) / (2 * len(closeups))) if closeups else 0
     right = R * 2 + 6 if closeups else 0
@@ -1252,6 +1253,7 @@ def _assembly_picture(pen: Pen, sc: Scene, placed_ids: list[str], new_ids: list[
 # The smallest lettering set on a sheet, as a font size in mm: its capitals stand 1.86 mm high, above the smallest
 # nominal size of lettering (1.8 mm: sources/sp-46-2003/lettering-sizes); tests hold every document drawn to it.
 LETTERING = 2.6
+SMALL_PART = 6.0         # mm on paper: a part brought in drawn shorter than this gets a close-up of where it goes
 LOCATOR = (34.0, 26.0)   # mm: the whole drawn small beside a picture cut to some of it
 CLOSEUP = 21.0           # mm: the radius of a close-up's circle, at most
 

@@ -164,7 +164,8 @@ def guidance() -> Node:
             with that much around them, and the whole is drawn small beside it with the frame marked on it
             (a small part lost in a picture of the whole piece); "closeups": [{"of": a part's or a joint's
             id, "radius": mm}], each a circle that draws that place larger, as it is once the step is done,
-            tied to the place by a line (where a part bears, where a fastener goes); "apart": mm, how far
+            tied to the place by a line (where a part bears, where a fastener goes; a part the picture would draw
+            under 6 mm long gets one of where it goes by itself, unless the step says its own); "apart": mm, how far
             what comes in is drawn from where it goes (an arrow too short to see, a part drawn off the
             picture); "hides": [ids of parts already there], left out (a part in front of the place);
             "from": [azimuth, elevation] in degrees, where it is seen from (a place seen from behind). They

@@ -319,11 +319,14 @@ def f_pass(pen, b, p: Part, tool: Tool, k: int):
     setting."""
     aw = at_work(p, tool, k)
     meshes = aw.solids + aw.board + [aw.waste]
-    # the board and the machine round it: the board's box and the cutter's, a margin of a quarter of the board's
-    # length about them; what of the machine lies beyond runs off the frame
-    near = np.vstack([m.v for m in aw.board] + [aw.cutter.v])
+    # what the cut uses: the cutter, the planes its settings are read from (the table, the fence) and the board
+    # round the cutter, NEAR times the larger of its thickness and of the cutter on each side of the cutter along
+    # its length and from the edge the cut is measured from across its width; the rest of the board and of the
+    # machine runs off the frame (feedback xmkScTBjwHsv1NhSXOHf:
+    # "frame the cutter, the board and the fence, and leave out or crop what the cut doesn't use")
+    (r0, r1), (w0, w1), near = window(aw, _local(p)[4])
     lo_, hi_ = near.min(axis=0), near.max(axis=0)
-    pad = 0.25 * float((hi_ - lo_).max())
+    pad = 0.15 * float((hi_ - lo_).max())
     every = np.vstack([m.v for m in meshes])
     lo_ = np.maximum(lo_ - pad, every.min(axis=0))
     hi_ = np.minimum(hi_ + pad, every.max(axis=0))
@@ -343,11 +346,10 @@ def f_pass(pen, b, p: Part, tool: Tool, k: int):
     q = aw.p
     top = np.zeros(3)                   # the board's face away from the machine, its middle
     top[q.t] = size[q.t] - q.face
-    top[q.a] = size[q.a] / 2
+    top[q.a] = (w0 + w1) / 2
     clip(pen, *b)
-    L = size[q.r]
-    a0, a1 = top.copy(), top.copy()
-    a0[q.r], a1[q.r] = L * 0.3, L * 0.7
+    a0, a1 = top.copy(), top.copy()       # the way it is fed, and its letter, on the part of the board in the frame
+    a0[q.r], a1[q.r] = r0 + (r1 - r0) * 0.12, r0 + (r1 - r0) * 0.42
     m0, m1 = aw.to_machine(a0), aw.to_machine(a1)
     if (m1 - m0) @ aw.feed < 0:
         m0, m1 = m1, m0
@@ -355,7 +357,7 @@ def f_pass(pen, b, p: Part, tool: Tool, k: int):
     pen.line(s0[0], s0[1], s1[0], s1[1], 0.8, MARK)
     pen.arrowhead(s1[0], s1[1], s1[0] - s0[0], s1[1] - s0[1], 2.6, MARK)
     lt = top.copy()
-    lt[q.r] = L * 0.12
+    lt[q.r] = r0 + (r1 - r0) * 0.85
     letter(pen, W(aw.to_machine(lt)), p.mark)
     pen.c.restoreState()
     ps = passes(p)
@@ -375,6 +377,34 @@ def machine_at_work(p: Part) -> Tool | None:
 
 
 PER_BLOCK = 4      # the cuts drawn in a half page, two by two
+
+
+NEAR = 2.5    # how much of the board a frame shows on each side of the cutter, in times the larger of the
+              # board's thickness and of the cutter
+
+
+def window(aw: "AtWork", size) -> tuple:
+    """What a frame of the machine at work shows: the part of the board (of size `size` in its own frame) round
+    the cutter, as (from, to) along its length and across its width, and the points in the machine's frame that
+    the frame is fitted to: that part's corners, the cutter and the points its settings are read from."""
+    q = aw.p
+    ends = [np.zeros(3), np.zeros(3)]
+    ends[1][q.r] = size[q.r]
+    e0, e1 = aw.to_machine(ends[0]), aw.to_machine(ends[1])
+    cutter_mid = (aw.cutter.v.min(axis=0) + aw.cutter.v.max(axis=0)) / 2
+    along = float((cutter_mid - e0) @ (e1 - e0) / ((e1 - e0) @ (e1 - e0))) * size[q.r]     # the cutter, along the board
+    reach = NEAR * max(size[q.t], float((aw.cutter.v.max(axis=0) - aw.cutter.v.min(axis=0)).max()))
+    r0, r1 = max(0.0, along - reach), min(size[q.r], along + reach)
+    w0, w1 = max(0.0, q.edge - reach), min(size[q.a], q.edge + reach)
+    corners = []
+    for r_ in (r0, r1):
+        for t_ in (0.0, size[q.t]):
+            for a_ in (w0, w1):
+                c_ = np.zeros(3)
+                c_[q.r], c_[q.t], c_[q.a] = r_, t_, a_
+                corners.append(aw.to_machine(c_))
+    near = np.vstack([np.array(corners), aw.cutter.v] + [np.asarray(s_["at"], float)[None, :] for s_, _u, _v in aw.settings])
+    return (r0, r1), (w0, w1), near
 
 
 def machining_frames(pen, box, p: Part, tool: Tool, first: int = 0):
