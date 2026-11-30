@@ -317,7 +317,7 @@ def _number(pen, at, k, r=2.6):
     frames'."""
     label = ROMAN[k - 1] if k <= len(ROMAN) else str(k)
     pen.circle(at[0], at[1], r, fill=MARK, stroke=MARK, w=0.2)
-    pen.text(at[0], at[1] - r * 0.42, label, r * (1.15 if len(label) < 3 else 0.8), white, "middle", bold=True)
+    pen.text(at[0], at[1] - r * 0.42, label, r * (1.15 if len(label) < 3 else 1.0), white, "middle", bold=True)
 
 
 def _paper_dir(W, face, q, d):

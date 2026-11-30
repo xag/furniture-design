@@ -138,6 +138,50 @@ class Pen:
         self.regions = getattr(c, "drawn_regions", None)
         self.words = getattr(c, "drawn_words", None)
         self._cut = False   # drawing is cut to a shape (cut_to): what falls outside is not on the page
+        # what is set on each page so far, kept on the canvas for all its pens: the boxes of its texts and its
+        # lines, so that a figure that does not fit its dimension is set clear of them (dim)
+        if not hasattr(c, "set_so_far"):
+            c.set_so_far = {}
+            c.figures_due = []      # the figures of the page's dimensions, set last (dim, _figures)
+            end_page = c.showPage
+
+            def show_page():
+                Pen(c)._figures()
+                end_page()
+            c.showPage = show_page
+
+    def _figures(self):
+        """Set the figures of the page's dimensions, now that every line of the page is drawn: each at the first
+        of its places that stands clear of every text and line of the page, the figures set before it included
+        (the standard: a dimensional value is "not crossed or separated by any other line on the drawing")."""
+        due, self.c.figures_due = self.c.figures_due, []
+        for label, size, angle, says, tries in due:
+            x, y, anchor = next((t for t in tries if self._clear(self._box(t[0], t[1], label, size, t[2], angle=angle))),
+                                tries[0])
+            self.text(x, y, label, size, DIM, anchor, angle=angle, says=says)
+
+    def _set(self) -> tuple[list, list]:
+        """The boxes of the texts and the lines set so far on the current page."""
+        return self.c.set_so_far.setdefault(self.c.getPageNumber(), ([], []))
+
+    def _clear(self, box) -> bool:
+        """Whether a text in `box` (x0, y0, x1, y1, mm) would stand clear of every text and line set so far on
+        the page."""
+        from .readability import _through
+        texts, lines = self._set()
+        return (not any(box[0] < b[2] + 0.4 and b[0] < box[2] + 0.4 and box[1] < b[3] + 0.4 and b[1] < box[3] + 0.4
+                        for b in texts)
+                and not any(_through(box, a, b) for a, b in lines))
+
+    @staticmethod
+    def _box(x, y, s, size, anchor="start", bold=False, angle=0):
+        """The box a text takes on paper, set along it or up it (angle 90)."""
+        from reportlab.pdfbase.pdfmetrics import stringWidth
+        long = stringWidth(str(s), "Helvetica-Bold" if bold else "Helvetica", size * mm) / mm
+        start = {"start": 0, "middle": -long / 2, "end": -long}[anchor]
+        if angle == 90:
+            return (x - 0.72 * size, y + start, x + 0.2 * size, y + start + long)
+        return (x + start, y - 0.2 * size, x + start + long, y + 0.72 * size)
 
     def note(self, kind: str, box, blank=None, **info):
         """When regions are kept, note that a picture of `kind` is drawn in `box` (x, y, w, h in mm from the
@@ -193,6 +237,8 @@ class Pen:
 
     def line(self, x1, y1, x2, y2, w=0.25, color=INK, dash=None):
         self._seen((x1, y1), (x2, y2))
+        if not self._cut:
+            self._set()[1].append(((x1, y1), (x2, y2)))
         c = self.c
         c.setStrokeColor(color)
         c.setLineWidth(w * mm)
@@ -238,6 +284,8 @@ class Pen:
             self.words.append({"page": c.getPageNumber() - 1, "text": str(s), **({"role": role} if role else {}),
                                **({} if on else {"off": True}), **({"says": says} if says else {}),
                                **({"step": step} if step is not None else {})})
+        if angle in (0, 90) and str(s).strip() and not self._cut:
+            self._set()[0].append(self._box(x, y, s, size, anchor, bold, angle))
         c.saveState()
         c.setFillColor(color)
         c.setFont("Helvetica-Bold" if bold else "Helvetica", size * mm / 0.3528 * 0.3528)
@@ -280,10 +328,12 @@ class Pen:
             self.arrowhead(ax, y, ax - bx, 0, 2.0, DIM)
             self.arrowhead(bx, y, bx - ax, 0, 2.0, DIM)
             room = abs(bx - ax)
-            if room >= len(label) * size * 0.55 + 1:
-                self.text((ax + bx) / 2, y + 0.8, label, size, DIM, "middle", says=says)
-            else:  # too short to hold its figure: write it beside, past the right end
-                self.text(max(ax, bx) + 1.2, y + 0.8, label, size * 0.9, DIM, says=says)
+            # in the middle above its line where it fits, else beside it past an end; then on rows farther out
+            up = 1 if offset > 0 else -1
+            rows = [y + 0.8 + k * (size + 0.6) * d for k in range(12) for d in ((up, -up) if k else (up,))]
+            ends = [(e, r, a) for r in rows for e, a in ((max(ax, bx) + 1.2, "start"), (min(ax, bx) - 1.2, "end"))]
+            middle = [((ax + bx) / 2, y + 0.8, "middle")] if room >= len(label) * size * 0.55 + 1 else []
+            self.c.figures_due.append((label, size, 0, says, middle + ends))
         else:
             x = max(ax, bx) + offset if offset > 0 else min(ax, bx) + offset
             for px, py in (a, b):
@@ -293,10 +343,11 @@ class Pen:
             self.arrowhead(x, ay, 0, ay - by, 2.0, DIM)
             self.arrowhead(x, by, 0, by - ay, 2.0, DIM)
             room = abs(by - ay)
-            if room >= len(label) * size * 0.55 + 1:
-                self.text(x - 0.8, (ay + by) / 2, label, size, DIM, "middle", angle=90, says=says)
-            else:
-                self.text(x - 0.8, max(ay, by) + 1.2, label, size * 0.9, DIM, angle=90, says=says)
+            out = 1 if offset > 0 else -1
+            cols = [x - 0.8 + k * (size + 0.6) * d for k in range(12) for d in ((out, -out) if k else (out,))]
+            ends = [(c_, e, a) for c_ in cols for e, a in ((max(ay, by) + 1.2, "start"), (min(ay, by) - 1.2, "end"))]
+            middle = [(x - 0.8, (ay + by) / 2, "middle")] if room >= len(label) * size * 0.55 + 1 else []
+            self.c.figures_due.append((label, size, 90, says, middle + ends))
 
 
 class Placed:
@@ -520,7 +571,7 @@ def _frame(pen: Pen, W: float, H: float, sc: Scene, sheet: int, sheets: int, tit
         (140, 0, "", ""),
     ]
     for x, y, k, v in cells:
-        pen.text(x0 + x + 2, y0 + y + 8.6, k, 2.2, THIN)
+        pen.text(x0 + x + 2, y0 + y + 8.6, k, LETTERING, THIN)
         pen.text(x0 + x + 2, y0 + y + 3.2, v, _fitted(v, 3.0, (105 if k == L["material"] else 45) - 4), INK,
                  says={"material": [p.path for p in sc.parts]} if k == L["material"] and len(materials) == 1 else None)
     # first-angle projection symbol
@@ -529,7 +580,7 @@ def _frame(pen: Pen, W: float, H: float, sc: Scene, sheet: int, sheets: int, tit
     pen.line(sx - 2, sy, sx + 11, sy, 0.13, THIN, [1, 1])
     pen.circle(sx + 21, sy, 3, fill=white, w=0.25)
     pen.circle(sx + 21, sy, 1.5, fill=white, w=0.25)
-    pen.text(x0 + 2, y0 - 4, L["projection"], 2.2, THIN)
+    pen.text(x0 + 2, y0 - 4, L["projection"], LETTERING, THIN)
 
 
 def _chain(values):
@@ -715,9 +766,9 @@ def _part_drawing(pen: Pen, sc: Scene, p: Part, x, y, w, h, L: dict):
         top = y1 < oy + lv * s - 0.5
         right = x1 < ox + lu * s - 0.5
         pen.dim((x0, y1 if top else y0), (x1, y1 if top else y0), 4 if top else -4,
-                _fmt(abs(hi[u] - lo[u])), size=2.2, of=[p.path])
+                _fmt(abs(hi[u] - lo[u])), size=LETTERING, of=[p.path])
         pen.dim((x1 if right else x0, y0), (x1 if right else x0, y1), 4 if right else -4,
-                _fmt(abs(hi[v] - lo[v])), horizontal=False, size=2.2, of=[p.path])
+                _fmt(abs(hi[v] - lo[v])), horizontal=False, size=LETTERING, of=[p.path])
     # grooves of every joint this part is in
     for j in sc.joints:
         if p.id not in j.parts:
@@ -751,7 +802,7 @@ def _part_drawing(pen: Pen, sc: Scene, p: Part, x, y, w, h, L: dict):
         pen.line(gx, gy, gx + lu * s * 0.6, gy, 0.25, THIN)
         pen.arrowhead(gx + lu * s * 0.6, gy, 1, 0, 2.2, THIN)
         pen.arrowhead(gx, gy, -1, 0, 2.2, THIN)
-        pen.text(gx + lu * s * 0.3, gy + 1.2, L["grain_along"], 2.4, THIN, "middle")
+        pen.text(gx + lu * s * 0.3, gy + 1.2, L["grain_along"], LETTERING, THIN, "middle")
 
 
 PART_ROW = 45.0   # mm: the least height a part's drawing takes on the parts sheets
@@ -814,7 +865,7 @@ def _sheet_parts(c: Canvas, sc: Scene, L: dict, sheets: int) -> int:
                                [L["joins"], "", L["count"], L["setting"], L["tool"]],
                                row_h=6.0, size=2.6)
         if any(not j.stated for j in sc.joints):
-            pen.text(238, jbottom - 4, L["positions_note"], 2.4, THIN)
+            pen.text(238, jbottom - 4, L["positions_note"], LETTERING, THIN)
             jbottom -= 6
     # one drawing per distinct board, in a grid, over as many sheets as they take
     cols = 3
@@ -1147,6 +1198,9 @@ def _assembly_picture(pen: Pen, sc: Scene, placed_ids: list[str], new_ids: list[
                                 for p in new}, "context": context, **said}
 
 
+# The smallest lettering set on a sheet, as a font size in mm: its capitals stand 1.86 mm high, above the smallest
+# nominal size of lettering (1.8 mm: sources/sp-46-2003/lettering-sizes); tests hold every document drawn to it.
+LETTERING = 2.6
 LOCATOR = (34.0, 26.0)   # mm: the whole drawn small beside a picture cut to some of it
 CLOSEUP = 21.0           # mm: the radius of a close-up's circle, at most
 

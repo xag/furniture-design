@@ -170,6 +170,18 @@ def guidance() -> Node:
             "from": [azimuth, elevation] in degrees, where it is seen from (a place seen from behind). They
             name parts and joints, never places on the page, so they hold when the piece changes. Draw the
             documents again after each one and look at the step.""", draws="assembly"),
+        say("a-drawing-reads-clearly", "What a drawing is read by", """
+            A page you draw is read by the rules technical drawings follow (the source sp-46-2003, which restates
+            the ISO standards): a figure is never crossed or separated by a line of the drawing; no lettering is
+            set over other lettering; capitals stand at least as high as the smallest size of lettering (the
+            clause lettering-sizes gives it); a reference to a part (its letter) stands outside the part's outline,
+            tied to it by a leader line, and leader lines do not cross; one unit for all the figures of a drawing,
+            said once; a detail too small to read in the picture is drawn beside it, larger. When you keep pages
+            you drew, the answer lists what they breach of the first three, each with its clause: redraw until it
+            lists none. The pages this package's code draws are held to the same by its tests.""",
+            "sources/sp-46-2003/dimensional-values", "sources/sp-46-2003/lettering-legibility",
+            "sources/sp-46-2003/lettering-sizes", "sources/sp-46-2003/item-references",
+            "sources/sp-46-2003/one-unit", "sources/sp-46-2003/scales"),
         say("where-the-rules-are-written", "Where a rule or a calculation is written", """
             The kinds, rules and calculations of furniture@ and furniture-standards@ are the code of the public
             repository https://github.com/xag/furniture-design (furniture_design/package.py, standards.py and

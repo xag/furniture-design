@@ -893,7 +893,7 @@ def written_at(name: str) -> str:
     return ""
 
 
-VERSION = "0.47.3"
+VERSION = "0.48.0"
 
 
 def make_package() -> Package:

@@ -2096,6 +2096,45 @@ VISIBILITY_SCORES = [("current_parts", "at or above", "50%", 0.50), ("previous_p
                      ("future_parts", "part visibility, and", "25%", 0.25)]
 
 
+# What a technical drawing is read by: the Bureau of Indian Standards' handbook, which restates the ISO standards
+# on item references (ISO 6433), scales (ISO 5455), lettering (ISO 3098-0) and dimensioning (ISO 129) in a
+# document anyone can fetch. Copyrighted, so cited by locator and values. (clause id, locator)
+DRAWING_STANDARD = "sp-46-2003"
+DRAWING_CLAUSES = [
+    ("item-references", "2.3 Presentation, 2.3.2 to 2.3.5: all item references of a drawing in the same type and height "
+                        "of lettering, their circles of the same diameter; placed outside the general outlines of the "
+                        "items concerned; each connected to its item by a leader line; leader lines do not intersect"),
+    ("scales", "5.4.2 and 5.4.3: the scale large enough to permit easy and clear interpretation; details too small "
+               "for the main representation shown adjacent to it in a separate detail view drawn to a larger scale"),
+    ("lettering-legibility", "7.3.1: legibility, maintained by a space between characters of twice the line width "
+                             "used for lettering"),
+    ("one-unit", "12.2.2.4: one unit for all the dimensions of a drawing, without its symbol on each value; the "
+                 "unit may be shown in a note"),
+    ("dimension-lines", "12.3.2.4 and 12.3.2.6: projection lines and dimension lines should not cross other lines "
+                        "unless this is unavoidable"),
+    ("dimensional-values", "12.3.4: dimensional values in characters of sufficient size to ensure complete "
+                           "legibility, placed in such a way that they are not crossed or separated by any other "
+                           "line on the drawing"),
+]
+# (param, the words before the figure, as printed, value in mm): 7.4.3, the range of nominal sizes of lettering
+LETTERING_SIZES = [("smallest_nominal_size", "specified as follows:", "1.8 mm", 1.8)]
+
+
+def drawing_standard() -> Node:
+    where = "7.4.3 Range of nominal sizes: the height of the capitals, the smallest of the range"
+    return Node(
+        id=DRAWING_STANDARD, kind="source",
+        name="Bureau of Indian Standards: SP 46:2003, Engineering Drawing Practice for Schools and Colleges (2003)",
+        payload={"publisher": "Bureau of Indian Standards",
+                 "url": "https://law.resource.org/pub/in/bis/S01/is.sp.46.2003.pdf", "fetched": "2026-11-30",
+                 "sha256": "a43280948cc3b8da78f0cba911aed662e92ce1c07c562bb002b01ea18a82ea6e",
+                 "licence": "copyrighted", "capture": "private copy, identified by its sha256"},
+        children=[Node(id=cid, kind="clause", payload={"locator": loc}) for cid, loc in DRAWING_CLAUSES]
+        + [Node(id="lettering-sizes", kind="clause",
+                payload={"locator": where, "rows": [[p_, label, printed] for p_, label, printed, _v in LETTERING_SIZES]},
+                params={p_: published(v, "mm", where, printed) for p_, _label, printed, v in LETTERING_SIZES})])
+
+
 def instruction_sources() -> list[Node]:
     out = [Node(id=id_, kind="source", name=name,
                 payload={"publisher": publisher, "url": url, "fetched": "2026-11-16", "sha256": sha,
@@ -2107,7 +2146,7 @@ def instruction_sources() -> list[Node]:
         id="visibility-scores", kind="clause",
         payload={"locator": where, "rows": [[p, label, printed] for p, label, printed, _v in VISIBILITY_SCORES]},
         params={p: published(v, "1", where, printed) for p, _label, printed, v in VISIBILITY_SCORES}))
-    return out
+    return out + [drawing_standard()]
 
 
 def pinch_sources() -> list[Node]:
@@ -2291,7 +2330,7 @@ AUTHORITIES = {
 }
 
 AUTHORITY = {
-    "agrawala-2003": "research", "ikea-why-only-pictures": "maker",
+    "agrawala-2003": "research", "ikea-why-only-pictures": "maker", "sp-46-2003": "standard",
     "wood-handbook": "research", "federal-register-2023-08997": "standard",
     "gsa-fnae-80-214a": "standard", "tm-9-243": "editorial", "fm-5-426": "editorial",
     **{f"tropix-{s}": "research" for s in (
