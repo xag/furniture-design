@@ -411,7 +411,7 @@ def test_a_cut_is_drawn_with_its_marks_distances_and_no_sentence(monkeypatch, tm
     said = [x for lang in saw.say.values() for x in [lang["name"], *lang["method"]]]
     assert not [s for s in written if "Tracer" in s or "Mark out" in s or s in said or
                 any(m[:30] in s for m in said if len(m) > 30)]
-    assert "25 mm" in written and "115 mm" in written
+    assert {"25", "115", "mm"} <= set(written)
 
 
 def test_short_instructions_draw_the_marks_and_leave_the_saw_at_work_out(monkeypatch, tmp_path):
@@ -423,7 +423,7 @@ def test_short_instructions_draw_the_marks_and_leave_the_saw_at_work_out(monkeyp
     full, full_drawn = _cut_drawn(monkeypatch, tree, tmp_path / "full")
     side.payload["instructions"] = "short"
     short, short_drawn = _cut_drawn(monkeypatch, tree, tmp_path / "short")
-    assert "25 mm" in short and "115 mm" in short
+    assert {"25", "115", "mm"} <= set(short)
     assert any(d[:len(saw_parts)] == saw_parts for d in full_drawn)
     assert not any(d[:len(saw_parts)] == saw_parts for d in short_drawn)
 
@@ -442,7 +442,7 @@ def test_a_saw_is_drawn_at_work_only_when_it_follows_the_general_saw_whose_metho
         {"text": "Cut the notch.", "prepare": True, "add": ["side"], "cuts": ["side"]}]
     _with_a_makers_saw(tree, follows=())        # a saw of another kind (a pull saw): its model, no method drawn
     written, drawn = _cut_drawn(monkeypatch, tree, tmp_path / "other")
-    assert "25 mm" in written and not any(d[:1] == MAKERS_SAW["parts"] for d in drawn)
+    assert "25" in written and not any(d[:1] == MAKERS_SAW["parts"] for d in drawn)
     tree = _with_a_makers_saw(_tree())
     tree.get("pieces/bench-side").payload["steps"] = [
         {"text": "Cut the notch.", "prepare": True, "add": ["side"], "cuts": ["side"]}]

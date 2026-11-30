@@ -32,6 +32,7 @@ from reportlab import rl_config
 # is put in, and the file a fifth smaller.
 rl_config.useA85 = 0
 
+from . import callout
 from . import linework as lw
 from .natives import away, drawn_apart
 from .scene import TOUCH, Part, Scene, cut_plan, place_of
@@ -69,7 +70,7 @@ LABELS = {
         "sheets_of": "feuilles de", "positions_note": "Positions des rainures indicatives, "
         "réparties régulièrement : à confirmer au traçage.",
         "inbox": "Avant de commencer", "boards": "Pièces", "hardware": "Fixations",
-        "unstated": "Fixation non précisée",
+        "unstated": "Fixation non précisée", "larger": "dessiné {n} fois plus grand",
         "tools": "Outils", "other_tools": "Autres outils", "prepare": "Préparation", "assemble": "Montage",
         "overall": "Encombrement", "step": "Étape",
         "cutting": "Découpe", "sources": "Sources", "mark_out": "Tracer", "from": "depuis", "to": "à",
@@ -101,7 +102,7 @@ LABELS = {
         "sheets_of": "sheets of", "positions_note": "Groove positions indicative, evenly "
         "spread: to be confirmed when marking out.",
         "inbox": "Before you start", "boards": "Parts", "hardware": "Fixings",
-        "unstated": "Fastening not stated",
+        "unstated": "Fastening not stated", "larger": "drawn {n} times larger",
         "tools": "Tools", "other_tools": "Other tools", "prepare": "Preparation", "assemble": "Assembly",
         "overall": "Overall size", "step": "Step",
         "cutting": "Cutting", "sources": "Sources", "mark_out": "Mark out", "from": "from", "to": "to",
@@ -118,7 +119,7 @@ LABELS = {
     },
 }
 
-SCALES = [1, 2, 2.5, 5, 10, 20]
+SCALES = [1, 2, 2.5, 5, 10, 20, 50]
 DOT = 0.8  # mm on paper: a connector whose node states no size is drawn as a dot
 
 
@@ -248,6 +249,8 @@ class Pen:
 
     def poly(self, pts, fill=None, stroke=INK, w=0.35):
         self._seen(*pts)
+        if stroke is not None and not self._cut:     # its outline is lines of the page: no figure is set on them
+            self._set()[1].extend(zip(pts, list(pts[1:]) + [pts[0]]))
         c = self.c
         p = c.beginPath()
         p.moveTo(pts[0][0] * mm, pts[0][1] * mm)
@@ -547,7 +550,14 @@ def draw_bond(pen: Pen, placed: Placed, joint, offset=(0, 0, 0), color=MARK):
 # --- the design document ---------------------------------------------------------------
 
 def _frame(pen: Pen, W: float, H: float, sc: Scene, sheet: int, sheets: int, title: str,
-           scale: float | None, L: dict):
+           scale: float | list | None, L: dict):
+    """A sheet's border and title block. `scale`: the scale of the sheet's drawings, or the scales of each (a
+    list: the block says each once, the one most drawings are made to first), or None on a sheet with none."""
+    if isinstance(scale, list):
+        scales = sorted(set(scale), key=lambda s: (-scale.count(s), -s))
+        scale_said = ", ".join(_scale_said(s) for s in scales) or "-"
+    else:
+        scale_said = _scale_said(scale) if scale else "-"
     pen.rect(10, 10, W - 20, H - 20, stroke=INK, lw_=0.7)
     bw, bh = 180, 36
     x0, y0 = W - 10 - bw, 10
@@ -564,7 +574,7 @@ def _frame(pen: Pen, W: float, H: float, sc: Scene, sheet: int, sheets: int, tit
     cells = [
         (0, 12, L["drawn"], ", ".join(sc.info.get("authors", [])) or "-"),
         (60, 12, L["date"], sc.info.get("date") or dt.date.today().isoformat()),
-        (105, 12, L["scale"], f"1:{_fmt(1 / scale)}" if scale else "-"),
+        (105, 12, L["scale"], scale_said),
         (140, 12, L["sheet"], f"{sheet}/{sheets}"),
         (0, 0, L["material"], materials[0] if len(materials) == 1 else L["see_parts"]),
         (105, 0, L["units"], ""),
@@ -751,7 +761,7 @@ def _part_drawing(pen: Pen, sc: Scene, p: Part, x, y, w, h, L: dict):
     grain written, its grooves and cuts drawn where they are."""
     u, v, t = _part_face_axes(p)
     lu, lv = p.size[u], p.size[v]
-    s = min((w - 30) / lu, (h - 30) / lv)
+    s = _part_scale(p, w, h)
     ox, oy = x + (w - lu * s) / 2, y + (h - lv * s) / 2 + 2
 
     def P(q):  # piece frame -> paper, on this face
@@ -797,12 +807,23 @@ def _part_drawing(pen: Pen, sc: Scene, p: Part, x, y, w, h, L: dict):
     extra = f"{L['thick']} {_fmt(p.size[t])}" if p.sheets == 1 else \
         f"{L['thick']} {_fmt(p.size[t])} ({L['glued_from']} {p.sheets} {L['sheets_of']} {_fmt(thick)})"
     pen.text(x + 2, y + h - 8.5, extra, 2.6, THIN, says={"size": [p.path]})
+    pen.text(x + w - 2, y + h - 4, _scale_said(s), LETTERING, THIN, "end")    # the scale this part is drawn to
     if p.grain:
         gx, gy = ox + lu * s * 0.2, oy + lv * s / 2
         pen.line(gx, gy, gx + lu * s * 0.6, gy, 0.25, THIN)
         pen.arrowhead(gx + lu * s * 0.6, gy, 1, 0, 2.2, THIN)
         pen.arrowhead(gx, gy, -1, 0, 2.2, THIN)
         pen.text(gx + lu * s * 0.3, gy + 1.2, L["grain_along"], LETTERING, THIN, "middle")
+
+
+def _part_scale(p: Part, w: float, h: float) -> float:
+    """The scale a part's drawing is made to in a cell w by h: the first of the drawings' scales it fits at."""
+    u, v, _t = _part_face_axes(p)
+    return min(_scale_for(p.size[u], w - 30), _scale_for(p.size[v], h - 30))
+
+
+def _scale_said(s: float) -> str:
+    return f"1:{_fmt(1 / s)}"
 
 
 PART_ROW = 45.0   # mm: the least height a part's drawing takes on the parts sheets
@@ -869,11 +890,13 @@ def _sheet_parts(c: Canvas, sc: Scene, L: dict, sheets: int) -> int:
             jbottom -= 6
     # one drawing per distinct board, in a grid, over as many sheets as they take
     cols = 3
+    said: list[float] = []     # the scales of the sheet's part drawings, for its title block
     for n, (top, shown) in enumerate(_part_sheets(sc)):
         if n:
-            _frame(pen, W, H, sc, 1 + n, sheets, L["parts"], None, L)
+            _frame(pen, W, H, sc, 1 + n, sheets, L["parts"], said, L)
             c.showPage()
             pen.text(18, H - 22, L["parts"], 5, INK, bold=True, role="heading")
+            said = []
         cw, ch = (W - 36) / cols, (top - PARTS_FOOT) / max(1, (len(shown) + cols - 1) // cols)
         ch = min(ch, 95)
         for i, p in enumerate(shown):
@@ -881,7 +904,8 @@ def _sheet_parts(c: Canvas, sc: Scene, L: dict, sheets: int) -> int:
             x, y = 18 + k * cw, top - (r + 1) * ch
             pen.rect(x, y, cw - 4, ch - 4, fill=None, stroke=THIN, lw_=0.15)
             _part_drawing(pen, sc, p, x, y, cw - 4, ch - 4, L)
-    _frame(pen, W, H, sc, 1 + len(_part_sheets(sc)), sheets, L["parts"], None, L)
+            said.append(_part_scale(p, cw - 4, ch - 4))
+    _frame(pen, W, H, sc, 1 + len(_part_sheets(sc)), sheets, L["parts"], said, L)
     return len(_part_sheets(sc))
 
 
@@ -1050,6 +1074,32 @@ def _fastening(pen: Pen, x, y, n: int | None = None, size=None, scale=1.0, joint
         pen.text(x + 19 * scale, y + 1.2 * scale, f"{n} ×", 5 * scale, INK, bold=True)
 
 
+def letter_beside(pen: Pen, mark: str, own: list, others: list, front: list, taken: list, lines: list, box, at,
+                  r: float = 3.2) -> bool:
+    """Set a part's letter in its circle outside the part's outline `own` (a convex outline on paper) and tie
+    it to the part by a leader line (sources/sp-46-2003/item-references): outside every outline of `others`
+    too where there is such a place, else outside those of `front` (what is drawn over the part), else outside
+    its own alone; clear of the circles `taken` and of the `lines` (both of which it joins), within `box`.
+    Where there is no place at all it stands at `at`, on the part, with no line, and the answer is False."""
+    found = None
+    for rest in (others, front, []):
+        found = callout.beside(own, rest, taken, lines, box, r, prefer=at)
+        if found:
+            break
+    centre = found[0] if found else at
+    if found:
+        lines.append(callout.leader(pen, centre, found[1], r, INK))
+    taken.append((centre, r))
+    pen.circle(centre[0], centre[1], r, fill=white, w=0.35)
+    pen.text(centre[0], centre[1] - r * 0.375, mark, r * 1.125, INK, "middle", bold=True)
+    return bool(found)
+
+
+def _outline(placed, box) -> list:
+    """The outline on paper of a part's box (lo, hi, ...) as `placed` draws it."""
+    return callout.hull([placed(c) for c in _box_corners(box[0], box[1])])
+
+
 def _pin(pen: Pen, x, y, size: float = 1.0) -> float:
     """A place's mark, a map pin (a round head over a point), its foot at (x, y) mm; returns its width."""
     pen.poly([(x + 1.5 * size, y + 4 * size), (x + 3.5 * size, y + 4 * size), (x + 2.5 * size, y)], fill=INK, stroke=None)
@@ -1155,6 +1205,7 @@ def _assembly_picture(pen: Pen, sc: Scene, placed_ids: list[str], new_ids: list[
         said["closeups"] = drawn
     guided = []
     lined = set()
+    arrows = []      # the lines things come in along, on paper: a letter's leader crosses none
     for p in new:
         o = offsets[p.id]
         centre = p.centre
@@ -1173,20 +1224,20 @@ def _assembly_picture(pen: Pen, sc: Scene, placed_ids: list[str], new_ids: list[
                  [2, 1.2])
         pen.arrowhead(b[0] + (a[0] - b[0]) * 0.25, b[1] + (a[1] - b[1]) * 0.25,
                       b[0] - a[0], b[1] - a[1], 3.2)
+        arrows.append((a, b))
         guided.append(p.id)
-    lettered, spots = [], []
+    lettered, taken = [], []
     # each kind of part brought in carries its letter, as on the page of what is needed; the parts of an assembly
-    # brought in whole carry theirs too, which say what the thing coming in is
+    # brought in whole carry theirs too, which say what the thing coming in is. A letter stands outside its part,
+    # tied to it by a leader line (letter_beside)
+    outlines = {k: _outline(placed, b) for k, b in boxes.items()}
+    area = (x + LOCATOR[0] + 3, y, w - LOCATOR[0] - 3 - right, h) if on else (x, y, w - right, h)
     for p in new:
         if not p.mark or p.mark in lettered:
             continue
-        u, v = placed(tuple(c + k for c, k in zip(p.centre, offsets[p.id])))
-        u += 5
-        while any(math.dist((u, v), q) < 2 * 3.2 + 0.8 for q in spots):
-            u += 2 * 3.2 + 1.0                             # beside a letter already there, clear of it
-        spots.append((u, v))
-        pen.circle(u, v + 5, 3.2, fill=white, w=0.35)
-        pen.text(u, v + 3.8, p.mark, 3.6, INK, "middle", bold=True)
+        at = placed(tuple(c + k for c, k in zip(p.centre, offsets[p.id])))
+        letter_beside(pen, p.mark, outlines[p.id], [o for k, o in outlines.items() if k != p.id],
+                      [outlines[q.id] for q in new if q.id != p.id], taken, arrows, area, at)
         lettered.append(p.mark)
     from .pages import shares
     left, context = shares(boxes, view, [p.id for p in old])
@@ -1473,22 +1524,42 @@ def assembly_instructions(sc: Scene, path: Path, lang: str = "fr", regions: list
     cw, ch = (W - 30) / 3, 52
     FOOT = 14            # mm: nothing of what is needed is set lower on a page
     top, first = H - 40, 0   # where the grid starts on this page, and the row it starts with
+
+    def as_needed(p):
+        """A part as the page of what is needed draws it, and where: a glued-up part as one of its sheets, lying
+        flat; any other as it stands in the piece, with its cuts."""
+        if p.sheets > 1:
+            return Part(p.path, p.id, p.name, p.mark, (0, 0, 0),
+                        tuple(sorted(p.size, reverse=True)[:2]) + (sorted(p.size)[0] / p.sheets,),
+                        p.material, p.material_name), (0, 0, 0)
+        return p, tuple(-a for a in p.lo)
+
+    def fits(p):
+        """The largest scale a part's picture fits its cell at, and how long its picture is at scale 1."""
+        board, shift = as_needed(p)
+        shown = _boxes([board], {board.id: shift})
+        u0, v0, u1, v1 = _extent(shown, view)
+        return _fit(shown, view, 0, 0, cw - 6, ch - 14, pad=4).s, max(u1 - u0, v1 - v0)
+    # the parts are drawn to one scale, the largest every one of them fits its cell at, so that their pictures
+    # say which is the larger; a part whose picture would then be under SMALL mm long is drawn a whole number of
+    # times larger, and says so (sources/sp-46-2003: scales-stated, scales)
+    SMALL = 12.0
+    one = min((fits(p)[0] for p in distinct), default=1.0)
     for i, p in enumerate(distinct):
         r, k = divmod(i, 3)
         if top - (r - first + 1) * ch - 2 < FOOT:    # this row would run off the page: it starts the next
             c.showPage()
             top, first = H - 20, r
         x, y = 15 + k * cw, top - (r - first + 1) * ch
-        if p.sheets > 1:  # a glued-up part comes as its sheets: draw one, lying flat
-            board = Part(p.path, p.id, p.name, p.mark, (0, 0, 0),
-                         tuple(sorted(p.size, reverse=True)[:2]) + (sorted(p.size)[0] / p.sheets,),
-                         p.material, p.material_name)
-            shift = (0, 0, 0)
-        else:             # as it stands in the piece, with its cuts
-            board, shift = p, tuple(-a for a in p.lo)
-        pen.note("board", (x, y + 10, cw - 6, ch - 14), blank=(x + 1.2, y + ch - 13, 10, 10), mark=p.mark)
+        board, shift = as_needed(p)
+        most, long = fits(p)
+        times = 1 if long * one >= SMALL else max(1, min(math.ceil(SMALL / (long * one)), int(most / one)))
+        pen.note("board", (x, y + 10, cw - 6, ch - 14), blank=(x + 1.2, y + ch - 13, 10, 10), mark=p.mark,
+                 scale=round(one * times, 6), times=times)
         shown = _boxes([board], {board.id: shift})
-        bplaced = _fit(shown, view, x, y + 10, cw - 6, ch - 14, pad=4)
+        bplaced = _fit(shown, view, x, y + 10, cw - 6, ch - 14, scale=one * times)
+        if times > 1:
+            pen.text(x + cw / 2, y - 6, L["larger"].format(n=times), LETTERING, THIN, "middle")
         draw_parts(pen, bplaced, [board], fill_for=lambda k, sh: _tone(sh), offsets={board.id: shift},
                    line=0.35)
         pen.circle(x + 6, y + ch - 8, 4.2, fill=white, w=0.4)
@@ -1622,8 +1693,21 @@ def assembly_instructions(sc: Scene, path: Path, lang: str = "fr", regions: list
         joints = [j for j in sc.joints if j.id in step.joints]
         n = sum(j.count for j in joints)
         if n and not step.prepare:
-            _fastening(pen, x + w - 46, y + h - 12, n, next((j.size for j in joints if j.size), None), 1.0,
-                       joints=[j.path for j in joints])
+            # each thing that fastens, with its name: two kinds drawn alike are told apart by their names
+            # (sources/sp-46-2003/fastener-designation)
+            kinds: dict[str, list] = {}
+            for j in joints:
+                for used, name, size in j.fasteners or [("", "", j.size)]:
+                    kind = kinds.setdefault(name, [None if used in j.uncounted else 0, size, [], used])
+                    if kind[0] is not None:
+                        kind[0] += j.count
+                    kind[2].append(j.path)
+            for k, name in enumerate(sorted(kinds)):
+                count, size, paths, used = kinds[name]
+                _fastening(pen, x + w - 46, y + h - 12 - 13 * k, count, size, 1.0, joints=paths, fastener=used)
+                label = name or L["unstated"]
+                pen.text(x + w, y + h - 16.5 - 13 * k, label, _fitted(label, LETTERING, 60), THIN, "end", role="label",
+                         says={"connector": paths, **({"fastener": used} if name else {})})
         tx = x + 22
         for t in step.tools:
             tx += _tool_badge(pen, tx, y + h - 13, t) + 3

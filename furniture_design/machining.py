@@ -28,7 +28,7 @@ from . import lineart as la
 from .grooving import SIDE, VIEW, WOOD, clip, closeup, frame, letter, proj, scene_box, side_spot
 from .sawing import _covers, _local, _poly_fill, box_minus
 from .scene import Part, Tool
-from .sheets import DIM, INK, MARK, _fmt
+from .sheets import DIM, INK, LETTERING, MARK, THIN, _fmt
 
 LINE = 0.28
 WASTE = (0.98, 0.78, 0.76)
@@ -302,7 +302,7 @@ def _section_inside(pen, cx, cy, r, p: Part, ps: list[Pass], k: int, takes: str)
         pen.arrowhead(xm, top, 0, 1, 1.4, DIM)
         pen.arrowhead(xm, y_b, 0, -1, 1.4, DIM)
         pen.line(xm, top, xm, over - 0.4, 0.12, DIM)
-        pen.text(_within(cx, cy, r, xm, over, f"{_fmt(q.depth)} mm"), over, f"{_fmt(q.depth)} mm", 2.6, DIM,
+        pen.text(_within(cx, cy, r, xm, over, _fmt(q.depth)), over, _fmt(q.depth), 2.6, DIM,
                  "middle", bold=True)
     else:
         yy = P(0, T)[1] + 2.2
@@ -310,8 +310,8 @@ def _section_inside(pen, cx, cy, r, p: Part, ps: list[Pass], k: int, takes: str)
         pen.line(xl, yy, x_r, yy, 0.25, DIM)
         pen.arrowhead(xl, yy, -1, 0, 1.4, DIM)
         pen.arrowhead(x_r, yy, 1, 0, 1.4, DIM)
-        pen.text(_within(cx, cy, r, (xl + x_r) / 2, yy + 1.4, f"{_fmt(q.width)} mm"), yy + 1.4,
-                 f"{_fmt(q.width)} mm", 2.6, DIM, "middle", bold=True)
+        pen.text(_within(cx, cy, r, (xl + x_r) / 2, yy + 1.4, _fmt(q.width)), yy + 1.4,
+                 _fmt(q.width), 2.6, DIM, "middle", bold=True)
 
 
 def f_pass(pen, b, p: Part, tool: Tool, k: int):
@@ -388,4 +388,6 @@ def machining_frames(pen, box, p: Part, tool: Tool, first: int = 0):
         bx = (x + (i % 2) * (fw + 4), y + h - (i // 2 + 1) * fh - (i // 2) * 4, fw, fh)
         f_pass(pen, bx, p, tool, k)
         frame(pen, bx, k + 2)
+        # the unit of the frame's settings, said once (sources/sp-46-2003/one-unit), beside its number
+        pen.text(bx[0] + 9, bx[1] + bx[3] - 5.5, "(mm)", LETTERING, THIN)
     return rows

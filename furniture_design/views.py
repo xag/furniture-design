@@ -15,7 +15,7 @@ from reportlab.pdfgen.canvas import Canvas
 from . import linework as lw
 from .natives import away
 from .scene import Scene, connector_size
-from .sheets import INK, MARK, NEW, SCALES, Pen, _boxes, _extent, _fit, _tone, draw_parts
+from .sheets import INK, MARK, NEW, SCALES, Pen, _boxes, _extent, _fit, _outline, _tone, draw_parts, letter_beside
 
 # The sides a view is drawn from: three-quarter views from the front left (the instructions' own) and from
 # the front right, both from above, and the flat views.
@@ -63,13 +63,14 @@ def view(sc: Scene, path: Path, parts: list[str] | None = None, side: str = "fro
     pen = Pen(c)
     placed = _fit(boxes, vw, MARGIN, MARGIN, w, h, scale=1 / k)
     draw_parts(pen, placed, shown, fill_for=lambda key, sh: _tone(sh, NEW), offsets=offsets, line=0.35)
-    letters = []
-    for p in shown:
+    letters, taken, lines = [], [], []
+    outlines = {key: _outline(placed, b) for key, b in boxes.items()}
+    for p in shown:     # each letter outside its part, tied to it by a leader line (sheets.letter_beside)
         if not lettered or not p.mark or p.mark in letters:
             continue
-        u, v = placed(tuple(a + b for a, b in zip(p.centre, offsets.get(p.id, (0, 0, 0)))))
-        pen.circle(u + 5, v + 5, 3.2, fill=white, w=0.35)
-        pen.text(u + 5, v + 3.8, p.mark, 3.6, INK, "middle", bold=True)
+        at = placed(tuple(a + b for a, b in zip(p.centre, offsets.get(p.id, (0, 0, 0)))))
+        letter_beside(pen, p.mark, outlines[p.id], [o for key, o in outlines.items() if key != p.id], [], taken, lines,
+                      (MARGIN, MARGIN, w, h), at)
         letters.append(p.mark)
     pen.text(MARGIN, PAGE[1] / mm - MARGIN, f"{side}  1:{k}", 3.2, INK)
     c.showPage()

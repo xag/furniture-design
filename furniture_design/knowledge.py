@@ -2115,6 +2115,38 @@ DRAWING_CLAUSES = [
     ("dimensional-values", "12.3.4: dimensional values in characters of sufficient size to ensure complete "
                            "legibility, placed in such a way that they are not crossed or separated by any other "
                            "line on the drawing"),
+    ("leader-lines", "6.10 Presentation of leader lines: continuous narrow lines, drawn at an angle to the "
+                     "representation and not parallel to adjacent lines; they should not cross other leader lines, "
+                     "reference lines or indications such as dimensional values; a leader line ends with a dot "
+                     "where it ends within the outlines of an object, with an arrowhead where it ends at an outline"),
+    ("scales-stated", "1.5, Fig. 1.6: the title block contains the scale; 5.3 Designation: SCALE 1:X, the word "
+                      "omitted where there is no likelihood of misunderstanding; 10.3.8.2: a feature drawn larger "
+                      "is drawn to a stated larger scale, with its identification letter"),
+    ("same-scale", "8A.2.3 Exploded view: a pictorial drawing of an assembly in which all the components are drawn "
+                   "to the same scale and correctly orientated relative to each other, separated in their correct "
+                   "sequence along common axes"),
+    ("fastener-designation", "16.2.1 and Table 16.1, note 1: to distinguish bolts and rivets from holes, the correct "
+                             "designation of the hole or fastener shall be given"),
+    ("line-spacing", "6.5.1: the minimum space between parallel lines should not be less than 0.7 mm; 10.2.1.4: "
+                     "the spacing of hatching lines keeps that minimum; 10.2.3: thin sections may be shown entirely "
+                     "black, 0.7 mm at least left between adjacent ones"),
+    ("views", "8B.3.7: the most informative view of an object as its principal view, in its functioning position; "
+              "the views and sections limited to the minimum necessary and sufficient, hidden outlines and "
+              "unnecessary repetition of detail avoided; 8C.2.4: in an axonometric representation hidden contours "
+              "and edges should preferably be omitted; 8C.2.6: its dimensioning is normally avoided"),
+    ("hatching", "10.2.1: hatching shows the areas of sections, in continuous narrow lines at a convenient angle, "
+                 "preferably 45 degrees, to the principal outlines; separate areas of one component hatched alike, "
+                 "adjacent components with different directions or spacings; interrupted where an inscription "
+                 "cannot be placed outside the hatched area; 10.2.2.2: where hatchings stand for materials, their "
+                 "meaning is defined on the drawing"),
+    ("colours", "10.3.10: the use of colours on technical drawings is not recommended; if it is essential for "
+                "clarity to use colours, their meanings shall be clearly shown on the drawing or in other "
+                "relevant documents"),
+    ("dimensions-once", "12.2.2.2: each feature dimensioned once only on a drawing; 12.2.2.3: on the view or "
+                        "section that most clearly shows it; 12.2.2.5: no more dimensions than are necessary"),
+    ("dimension-terminations", "12.3.2.1: projection lines extend slightly beyond their dimension line; 12.3.3: "
+                               "dimension lines show distinct terminations, one style of arrowhead only on a "
+                               "single drawing, within the limits of the dimension line where space is available"),
 ]
 # (param, the words before the figure, as printed, value in mm): 7.4.3, the range of nominal sizes of lettering
 LETTERING_SIZES = [("smallest_nominal_size", "specified as follows:", "1.8 mm", 1.8)]

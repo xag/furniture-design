@@ -87,6 +87,23 @@ def test_lettering_under_the_smallest_size_is_found(tmp_path):
     assert said(page(tmp_path, small)) == ["lettering-sizes"]
 
 
+def test_a_unit_printed_on_more_than_one_value_is_found_and_one_said_in_a_note_is_not(tmp_path):
+    """One unit for all the dimensions of a drawing, said once in a note, and not on each value (12.2.2.4)."""
+    def on_each(c):
+        c.setFont("Helvetica", 9)
+        c.drawString(50 * mm, 100 * mm, "25 mm")
+        c.drawString(50 * mm, 120 * mm, "19.5 mm")
+    def once(c):
+        c.setFont("Helvetica", 9)
+        c.drawString(50 * mm, 100 * mm, "25")
+        c.drawString(50 * mm, 120 * mm, "19.5")
+        c.drawString(150 * mm, 250 * mm, "mm")
+        c.drawString(50 * mm, 200 * mm, "Overall size: 1000 × 300 × 470 mm")     # a size said in a sentence
+        c.drawString(50 * mm, 220 * mm, "45 mm")                                   # one value that carries it
+    assert said(page(tmp_path, on_each)) == ["one-unit"]
+    assert said(page(tmp_path, once)) == []
+
+
 CASES = {"bench": lambda: (_tree(), BENCH),
          "lining": lambda: (cut_steps._tree(), cut_steps.PIECE),
          "lining with a skirting put together aside": lambda: (cut_steps._tree(cut_steps.BENCH, skirting=True), cut_steps.PIECE),

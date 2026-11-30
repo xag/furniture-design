@@ -105,8 +105,8 @@ def test_each_frame_prints_each_settings_value_for_its_cut(monkeypatch, tmp_path
     same face and 35 from the edge to its far side."""
     d = Drawn(monkeypatch, tmp_path)
     _, first, second = d.frames("side")
-    assert {"8 mm", "20 mm"} <= {t["s"] for t in d.inside(d.texts, first)}
-    assert {"14 mm", "35 mm"} <= {t["s"] for t in d.inside(d.texts, second)}
+    assert {"8", "20", "(mm)"} <= {t["s"] for t in d.inside(d.texts, first)}
+    assert {"14", "35", "(mm)"} <= {t["s"] for t in d.inside(d.texts, second)}
 
 
 def test_each_frame_shows_the_way_the_part_is_fed(monkeypatch, tmp_path):

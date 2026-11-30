@@ -9,7 +9,9 @@ finds is said with the clause it breaches:
 - a figure (a dimensional value) crossed or separated by a line of the drawing (clause dimensional-values);
 - lettering whose capitals are lower than the smallest nominal size (clause lettering-sizes, its param
   smallest_nominal_size, which the caller reads from the tree and passes);
-- lettering set over other lettering, which leaves no space between their characters (clause lettering-legibility).
+- lettering set over other lettering, which leaves no space between their characters (clause lettering-legibility);
+- a unit's symbol printed on more than one value of a page: a drawing uses one unit for all its dimensions and
+  says it once, in a note (clause one-unit).
 
 A check is a fact about the page, not a verdict on the piece: what to do with it is the drawer's.
 """
@@ -23,8 +25,10 @@ CAP = 0.716               # a capital's height over the font size (Helvetica and
 INSET = 0.25              # mm: a line that only touches a figure's edge does not cross it
 # a figure: numbers, with what a size is written with (a unit, a multiplication sign, a count's cross)
 FIGURE = re.compile(r"[\d\s.,×x/+\-±°']*\d[\d\s.,×x/+\-±°']*(mm|cm|m|kg|°)?\s*[×x]?")
+# a value that carries its unit's symbol: the number, then the symbol, and nothing else
+WITH_UNIT = re.compile(r"[~≈±]?\s*\d+(?:[.,]\d+)?\s*(mm|cm|m)")
 CLAUSES = {"crossed": "sources/sp-46-2003/dimensional-values", "small": "sources/sp-46-2003/lettering-sizes",
-           "over": "sources/sp-46-2003/lettering-legibility"}
+           "over": "sources/sp-46-2003/lettering-legibility", "unit": "sources/sp-46-2003/one-unit"}
 
 
 def _clipped(a, b, box):
@@ -189,7 +193,24 @@ def lettering_over_lettering(pages: list[dict]) -> list[dict]:
     return out
 
 
+def units_on_values(pages: list[dict]) -> list[dict]:
+    """The pages where more than one value carries its unit's symbol: "each drawing shall use the same unit (for
+    example, millimetres) for all dimensions but without showing the unit symbol", the unit said once in a note.
+    A text is a value when it is a number and a unit of length and nothing else; a size said in a sentence or a
+    table's cell with other words is not one."""
+    out = []
+    for p in pages:
+        with_unit = [t["says"] for t in p["texts"] if WITH_UNIT.fullmatch(t["says"])]
+        if len(with_unit) > 1:
+            shown = ", ".join(f'"{s}"' for s in with_unit[:4]) + (", ..." if len(with_unit) > 4 else "")
+            out.append({"page": p["page"], "values": with_unit, "clause": CLAUSES["unit"],
+                        "says": f"page {p['page']}: {len(with_unit)} values carry their unit ({shown}): "
+                                "say the unit once, in a note, and leave it off the values"})
+    return out
+
+
 def breaches(pdf, smallest: float) -> list[dict]:
     """What the pages of a PDF breach of the rules above, each {page, says, clause}."""
     pages = read(pdf)
-    return crossed_figures(pages) + lettering_over_lettering(pages) + small_lettering(pages, smallest)
+    return (crossed_figures(pages) + lettering_over_lettering(pages) + small_lettering(pages, smallest)
+            + units_on_values(pages))

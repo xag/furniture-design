@@ -73,7 +73,7 @@ class Drawn:
                 long = stringWidth(str(s), "Helvetica-Bold" if bold else "Helvetica", size * 2.8346) / 2.8346
                 x0 = x + {"start": 0, "middle": -long / 2, "end": -long}[anchor]
                 self.texts.append({"page": pen.c.getPageNumber() - 1, "s": str(s), "n": len(self.regions),
-                                   "box": (x0, y - 0.2 * size, x0 + long, y + 0.72 * size)})
+                                   "color": color, "box": (x0, y - 0.2 * size, x0 + long, y + 0.72 * size)})
             return real_text(pen, x, y, s, size, color, anchor, bold, angle, **k)
 
         def circle(pen, x, y, r, *a, **k):
@@ -124,15 +124,17 @@ def test_a_step_that_only_cuts_draws_no_picture_of_the_piece(monkeypatch, tmp_pa
 
 def test_a_cuts_measures_are_all_printed_inside_its_frame_and_none_over_another(monkeypatch, tmp_path):
     """Every distance of a cut is printed, inside the frame it belongs to, and none is set over another text
-    of the frame or over a line's number."""
+    of the frame or over a line's number. The frame says its unit once, in a note, and no value carries it
+    (sources/sp-46-2003/one-unit)."""
     d = Drawn(monkeypatch, tmp_path)
-    for part, said in (("left", {"25 mm", "19.5 mm", "134.5 mm"}), ("top", {"25 mm", "31.5 mm"})):
+    for part, said in (("left", {"25", "19.5", "134.5"}), ("top", {"25", "31.5"})):
         _, frames, texts, circles = d.block(part)
         x0, y0, x1, y1 = frames[0]
         assert said <= {t["s"] for t in texts}, part
+        assert [t["s"] for t in texts].count("mm") == 1 and not [t["s"] for t in texts if t["s"].endswith(" mm")]
         for t in texts:
             assert x0 <= t["box"][0] and t["box"][2] <= x1 and y0 <= t["box"][1] and t["box"][3] <= y1, (part, t)
-        for a in (t for t in texts if t["s"].endswith(" mm")):
+        for a in (t for t in texts if t["color"] == sheets.DIM):
             for b in texts:
                 assert b is a or not _overlap(a["box"], b["box"]), (part, a["s"], b["s"])
             for c in circles:
@@ -144,7 +146,7 @@ def test_each_pass_says_how_deep_it_goes(monkeypatch, tmp_path):
     """A cut that does not go through the board is a pass of a given depth, the setting that makes a rebate:
     each one's depth is printed in its frame, 7.5 then 19 mm for the rebate."""
     d = Drawn(monkeypatch, tmp_path)
-    for part, depths in (("left", ["7.5 mm", "19 mm"]), ("top", ["7.5 mm", "19 mm"])):
+    for part, depths in (("left", ["7.5", "19"]), ("top", ["7.5", "19"])):
         said = [t["s"] for t in d.block(part)[2]]
         assert all(x in said for x in depths), (part, said)
 
@@ -200,7 +202,7 @@ def test_no_line_of_a_distance_runs_through_a_distance(monkeypatch, tmp_path):
     d = Drawn(monkeypatch, tmp_path)
     for part in ("left", "top"):
         _, _, texts, _ = d.block(part)
-        sizes = [t for t in texts if t["s"].endswith(" mm")]
+        sizes = [t for t in texts if t["color"] == sheets.DIM]
         thin = [ln for ln in d.block_lines if ln["color"] == sheets.DIM]
         assert sizes and thin
         for t in sizes:

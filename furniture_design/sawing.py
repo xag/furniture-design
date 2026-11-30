@@ -26,10 +26,11 @@ import numpy as np
 from reportlab.lib.colors import Color, white
 from reportlab.lib.units import mm
 
+from . import callout
 from . import lineart as la
 from .grooving import SIDE, VIEW, WOOD, clip, closeup, frame, letter, proj, scene_box, side_spot
 from .scene import Part, cut_plan
-from .sheets import DIM, INK, MARK, _fmt
+from .sheets import DIM, INK, LETTERING, MARK, THIN, _box_corners, _fmt
 
 # The general hand saw whose method the frames draw: a saw is drawn at work only when it follows it, from
 # its own model (its maker's package gives it, as lamello-unofficial gives the Zeta P2's).
@@ -246,6 +247,10 @@ def _scene(pen, b, meshes, focus, box=None):
     return lambda q: P(*proj(q))
 
 
+HATCH = 1.0    # mm along the paper between two hatching lines at 45 degrees: 0.7 mm between them, measured
+               # square to them, the least space between parallel lines (sources/sp-46-2003/line-spacing)
+
+
 def _poly_fill(pen, poly, fill=None, stroke=INK, w=0.35, hatch=None, step=1.2):
     pen.c.saveState()
     path = pen.c.beginPath()
@@ -273,7 +278,7 @@ def _poly_fill(pen, poly, fill=None, stroke=INK, w=0.35, hatch=None, step=1.2):
         k = x0 - (y1 - y0)
         while k < x1:
             pen.line(k, y0, k + (y1 - y0), y1, 0.12, hatch)
-            k += step
+            k += max(step, HATCH)
         pen.c.restoreState()
 
 
@@ -439,7 +444,7 @@ def _dim_items(W, face: Face, taken: list, gap=10.0):
             off = gap + row * ROW
             pa, pb = (ea[0] + ox * off, ea[1] + oy * off), (eb[0] + ox * off, eb[1] + oy * off)
             vx, vy = dx / k_, dy / k_
-            label = f"{_fmt(end - start)} mm"
+            label = _fmt(end - start)        # the unit is said once in the frame (frame's note), not on each value
             upright = abs(ox) >= 0.5                        # the line runs up the paper: the text beside it
             if upright:
                 anchor = "start" if ox > 0 else "end"
@@ -764,7 +769,7 @@ def _section_panel(pen, box, sec, spot) -> float:
     labels = []
     for a0, a1, side, depth in sec["steps"]:
         cx = x + 1 + ((a0 + a1) / 2 - w0) * k
-        label = f"{_fmt(depth)} mm"
+        label = _fmt(depth)
         for r in range(6):
             ty = y + h - 3.0 - r * 3.6
             bx = _text_box(cx, ty, label, 2.6, "middle")
@@ -805,13 +810,22 @@ def _section_panel(pen, box, sec, spot) -> float:
     return y + h - bottom + 2
 
 
-def _marks_layout(W, face: Face) -> dict:
+def _marks_layout(W, face: Face, area=None) -> dict:
     """The numbers, the letter and the distances of the marks frame on paper, each text clear of the others,
-    and the box they take together with the board's region drawn."""
+    and the box they take together with the board's region drawn. The letter stands outside the board's outline,
+    on the side away from the cut, within `area` (x, y, w, h) when given, with the foot of its leader line just
+    inside the board (leader); where the board leaves no such place it stands on the board, with no line."""
     nums = _number_items(W, face)
     taken = [(it["at"][0] - 2.6, it["at"][1] - 2.6, it["at"][0] + 2.6, it["at"][1] + 2.6) for it in nums]
     at = _letter_at(W, face)
+    found = callout.beside(callout.hull([W(q) for q in _box_corners(*face.box)]), [],
+                           [(it["at"], 2.6) for it in nums], [(it["a"], it["b"]) for it in nums], area, 3.4, prefer=at)
+    foot = None
+    if found:
+        at, foot = found
     taken.append((at[0] - 3.4, at[1] - 3.4, at[0] + 3.4, at[1] + 3.4))
+    if foot:      # the leader's own room, so that no distance is set on it
+        taken.append((min(at[0], foot[0]) - 0.5, min(at[1], foot[1]) - 0.5, max(at[0], foot[0]) + 0.5, max(at[1], foot[1]) + 0.5))
     dims = _dim_items(W, face, taken)
     pts = [q for b in taken for q in ((b[0], b[1]), (b[2], b[3]))]
     for it in nums:
@@ -826,7 +840,7 @@ def _marks_layout(W, face: Face) -> dict:
             pts += [(it["pa"][0] - v[0] / L_ * 7, it["pa"][1] - v[1] / L_ * 7),
                     (it["pb"][0] + v[0] / L_ * 7, it["pb"][1] + v[1] / L_ * 7)]
     xs, ys = [q[0] for q in pts], [q[1] for q in pts]
-    return {"nums": nums, "letter": at, "dims": dims, "bbox": (min(xs), min(ys), max(xs), max(ys))}
+    return {"nums": nums, "letter": at, "leader": foot, "dims": dims, "bbox": (min(xs), min(ys), max(xs), max(ys))}
 
 
 def _fit_marks(face: Face, focus, area):
@@ -847,7 +861,7 @@ def _fit_marks(face: Face, focus, area):
         def W(q, ox=ox, oy=oy, k=k):
             u, v = proj(q)
             return ox + (u - x0) * k, oy + (v - y0) * k
-        marks = _marks_layout(W, face)
+        marks = _marks_layout(W, face, area)
         bb = marks["bbox"]
         took = [max(0.0, ox - bb[0]), max(0.0, oy - bb[1]), max(0.0, bb[2] - ox - dx * k), max(0.0, bb[3] - oy - dy * k)]
         if all(abs(a - b) < 0.2 for a, b in zip(took, extra)):
@@ -873,8 +887,12 @@ def f_marks(pen, b, p: Part, qty: int, box=None, sides=True):
     _pencil(pen, W, face)
     _draw_dims(pen, marks["dims"])
     _draw_numbers(pen, marks["nums"])
+    if marks["leader"]:
+        callout.leader(pen, marks["letter"], marks["leader"], 3.4, INK)
     letter(pen, marks["letter"], p.mark)
     pen.c.restoreState()
+    # the unit of every distance and depth of the frame, said once (sources/sp-46-2003/one-unit)
+    pen.text(b[0] + b[2] - 3, b[1] + b[3] - 5.5, "mm", LETTERING, THIN, "end")
     top = b[1] + b[3] - (36 if sides else 9)
     ends = []
     for sec in sections(p):   # an end that shows it, the one nearest the side column

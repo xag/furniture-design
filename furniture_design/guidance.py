@@ -174,14 +174,25 @@ def guidance() -> Node:
             A page you draw is read by the rules technical drawings follow (the source sp-46-2003, which restates
             the ISO standards): a figure is never crossed or separated by a line of the drawing; no lettering is
             set over other lettering; capitals stand at least as high as the smallest size of lettering (the
-            clause lettering-sizes gives it); a reference to a part (its letter) stands outside the part's outline,
-            tied to it by a leader line, and leader lines do not cross; one unit for all the figures of a drawing,
-            said once; a detail too small to read in the picture is drawn beside it, larger. When you keep pages
-            you drew, the answer lists what they breach of the first three, each with its clause: redraw until it
-            lists none. The pages this package's code draws are held to the same by its tests.""",
+            clause lettering-sizes gives it); one unit for all the values of a drawing, said once in a note and
+            left off each value. When you keep pages you drew, the answer lists what they breach of these four, each
+            with its clause: redraw until it lists none. A page alone does not decide the others, which are yours
+            to hold: a reference to a part (its letter) stands outside the part's outline, tied to it by a leader
+            line that ends with a dot inside the part, and leader lines cross nothing; parts shown apart in one
+            picture, or side by side on a page, are drawn to one scale, a drawing with dimensions says its scale,
+            and a detail too small to read is drawn beside the picture, larger, saying so; a fastener is told from
+            another by its name beside its mark; parallel lines, hatching included, stand 0.7 mm apart at least;
+            a picture seen at an angle leaves hidden edges out and carries no dimension where a flat view can;
+            each thing is dimensioned once, on the view that shows it best, with one style of arrowhead; a colour
+            that means something says what it means on the page. The pages this package's code draws are held to
+            the four by its tests, and to the letters, the scales and the fasteners' names on its example pieces.""",
             "sources/sp-46-2003/dimensional-values", "sources/sp-46-2003/lettering-legibility",
-            "sources/sp-46-2003/lettering-sizes", "sources/sp-46-2003/item-references",
-            "sources/sp-46-2003/one-unit", "sources/sp-46-2003/scales"),
+            "sources/sp-46-2003/lettering-sizes", "sources/sp-46-2003/one-unit",
+            "sources/sp-46-2003/item-references", "sources/sp-46-2003/leader-lines",
+            "sources/sp-46-2003/same-scale", "sources/sp-46-2003/scales-stated", "sources/sp-46-2003/scales",
+            "sources/sp-46-2003/fastener-designation", "sources/sp-46-2003/line-spacing",
+            "sources/sp-46-2003/views", "sources/sp-46-2003/dimensions-once",
+            "sources/sp-46-2003/dimension-terminations", "sources/sp-46-2003/colours"),
         say("where-the-rules-are-written", "Where a rule or a calculation is written", """
             The kinds, rules and calculations of furniture@ and furniture-standards@ are the code of the public
             repository https://github.com/xag/furniture-design (furniture_design/package.py, standards.py and
