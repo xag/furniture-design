@@ -810,12 +810,12 @@ def _section_panel(pen, box, sec, spot) -> float:
     return y + h - bottom + 2
 
 
-def _marks_layout(W, face: Face, area=None) -> dict:
+def _marks_layout(W, face: Face, area=None, numbers=True) -> dict:
     """The numbers, the letter and the distances of the marks frame on paper, each text clear of the others,
     and the box they take together with the board's region drawn. The letter stands outside the board's outline,
     on the side away from the cut, within `area` (x, y, w, h) when given, with the foot of its leader line just
     inside the board (leader); where the board leaves no such place it stands on the board, with no line."""
-    nums = _number_items(W, face)
+    nums = _number_items(W, face) if numbers else []   # a saw's order: not a machine's
     taken = [(it["at"][0] - 2.6, it["at"][1] - 2.6, it["at"][0] + 2.6, it["at"][1] + 2.6) for it in nums]
     at = _letter_at(W, face)
     found = callout.beside(callout.hull([W(q) for q in _box_corners(*face.box)]), [],
@@ -843,7 +843,7 @@ def _marks_layout(W, face: Face, area=None) -> dict:
     return {"nums": nums, "letter": at, "leader": foot, "dims": dims, "bbox": (min(xs), min(ys), max(xs), max(ys))}
 
 
-def _fit_marks(face: Face, focus, area):
+def _fit_marks(face: Face, focus, area, numbers=True):
     """The scale and place of the board in `area` (x, y, w, h on paper) so that its region `focus` (3D points)
     and every mark set round it fit: the marks stand at fixed distances on paper, so the room they take is
     found by laying them out and the board scaled into what is left. Returns the world -> paper map, the scale,
@@ -861,7 +861,7 @@ def _fit_marks(face: Face, focus, area):
         def W(q, ox=ox, oy=oy, k=k):
             u, v = proj(q)
             return ox + (u - x0) * k, oy + (v - y0) * k
-        marks = _marks_layout(W, face, area)
+        marks = _marks_layout(W, face, area, numbers)
         bb = marks["bbox"]
         took = [max(0.0, ox - bb[0]), max(0.0, oy - bb[1]), max(0.0, bb[2] - ox - dx * k), max(0.0, bb[3] - oy - dy * k)]
         if all(abs(a - b) < 0.2 for a, b in zip(took, extra)):
@@ -870,14 +870,14 @@ def _fit_marks(face: Face, focus, area):
     return W, k, (x0, y0, x1, y1), (ox, oy), marks
 
 
-def f_marks(pen, b, p: Part, qty: int, box=None, sides=True):
+def f_marks(pen, b, p: Part, qty: int, box=None, sides=True, numbers=True):
     """The board as it stands in the step's picture, its cut marked, its waste hatched, scaled so that every mark
     and distance set round it is inside the frame; with `sides`, two close-ups: the blade in the waste beside
     the line, and on the side kept, crossed out."""
     face = standing(p)
     sb = box or scene_box(b)
     W, k, fit, (ox, oy), marks = _fit_marks(face, _region3(face, share=0.6, least=60, room=0),
-                                            (sb[0] + 3, sb[1] + 3, sb[2] - 4, sb[3] - 9))
+                                            (sb[0] + 3, sb[1] + 3, sb[2] - 4, sb[3] - 9), numbers)
     dr = la.draw(_board(face), VIEW, px=1800)
     clip(pen, *b)
     la.render(pen, dr, (ox, oy, (fit[2] - fit[0]) * k, (fit[3] - fit[1]) * k), line=LINE, pad=0, scale=k, fit=fit)
@@ -1067,7 +1067,7 @@ def f_end(pen, b, p: Part, model):
     pen.c.restoreState()
 
 
-def marks_size(p: Part, box) -> tuple[float, float]:
+def marks_size(p: Part, box, numbers=True) -> tuple[float, float]:
     """The width and height of a frame of marks alone (f_marks, no close-ups) within `box`: the board scaled as
     it would be in all of it, and only the room it, its marks and its sections take, so that a tall board does
     not stand in a wide frame of white, nor a long low one in a tall one."""
@@ -1075,7 +1075,7 @@ def marks_size(p: Part, box) -> tuple[float, float]:
     face = standing(p)
     sb = scene_box(box)
     W, k, fit, (ox, oy), marks = _fit_marks(face, _region3(face, share=0.6, least=60, room=0),
-                                            (sb[0] + 3, sb[1] + 3, sb[2] - 4, sb[3] - 9))
+                                            (sb[0] + 3, sb[1] + 3, sb[2] - 4, sb[3] - 9), numbers)
     bb = marks["bbox"]
     x0, y0 = min(bb[0], ox), min(bb[1], oy)
     x1, y1 = max(bb[2], ox + (fit[2] - fit[0]) * k), max(bb[3], oy + (fit[3] - fit[1]) * k)
@@ -1083,15 +1083,15 @@ def marks_size(p: Part, box) -> tuple[float, float]:
     return min(w, max(x1 - x0 + 5 + SIDE, 60.0)), min(h, max(y1 - y0 + 12, secs + 11, 40.0))
 
 
-def sawing_frames(pen, box, p: Part, qty: int, short: bool = False):
+def sawing_frames(pen, box, p: Part, qty: int, short: bool = False, numbers: bool = True):
     """A part's cut in a slot of the instructions: four frames, two by two, or, short, the marks alone in a frame
     as wide and as tall as they need within the slot (marks_size), at its top, across its middle."""
     x, y, w, h = box
     model = next((t.model for t in p.tools if t.model and SAW in t.follows), None)
     if short or not model:
-        fw, fh = marks_size(p, box)
+        fw, fh = marks_size(p, box, numbers)
         bx = (x + (w - fw) / 2, y + h - fh, fw, fh)
-        f_marks(pen, bx, p, qty, sides=False)
+        f_marks(pen, bx, p, qty, sides=False, numbers=numbers)
         frame(pen, bx, 1)
         return
     fw, fh = (w - 4) / 2, (h - 4) / 2

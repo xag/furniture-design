@@ -218,9 +218,19 @@ def guidance() -> Node:
             frame; payload cuts_with, the "id" given to the solid of its model that cuts. A cut's depth is how
             far it goes into the board from the face it opens on, which lies on the depth's face; its width how
             far its far side is from the edge it is measured from, which bears on the width's face. The
-            instructions then draw, after a cut step's marks, the machine at work on each cut, in the order the
-            part lists them, with each setting's value for that cut; a machine that states none is drawn as
-            before, its marks alone (a-machines-settings-are-points-of-its-model-and-rest-on-sources).""", draws="assembly"),
+            instructions then draw, after a cut step's marks, the machine at work on each cut, with each
+            setting's value for that cut, in the order the part lists them, a cut that stands the board on its
+            edge first, while that edge is whole; a machine that states none is drawn as before, its marks
+            alone (a-machines-settings-are-points-of-its-model-and-rest-on-sources). Each of those frames
+            draws what the safety sheet for vertical spindle moulders asks of a cut made against a fence (the
+            source hse-wis18): the fence one face across the cutter, the cutter turning against the way the
+            board is fed, a pressure pad over or beside the board, and the stop of a cut that stops short. It
+            draws them; it does not judge the cut: whether a board may be worked that way on that machine,
+            with which cutter, jig or power feed, is for the person who works it, and a page you draw of a
+            machine at work shows the same things.""",
+            "sources/hse-wis18/against-rotation", "sources/hse-wis18/false-fence",
+            "sources/hse-wis18/pressure-pads", "sources/hse-wis18/stopped-cut", "sources/hse-wis18/support",
+            draws="assembly"),
         say("how-far-a-part-may-sag", "How far a seat or shelf may sag", """
             How far a seat or shelf may sag is not one number: the sources hold every published limit, each a
             clause with what it is written for; none is written for a seat, so a piece authors its own

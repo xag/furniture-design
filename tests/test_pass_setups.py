@@ -37,15 +37,16 @@ def test_a_cutter_from_the_fence_takes_a_groove_beside_a_shallower_rebate_with_t
     """The side is rebated 20 wide and 8 deep at its edge, then 15 wide and 14 deep beside it. A cutter out of
     the fence, 35 out and 14 high, would cut away the 6 mm left over the first rebate: the board stands on the
     edge, the face the cut opens on against the fence, the cutter 14 out of the fence, from 20 to 35 over the
-    table. The first pass, at the edge, stays face down."""
+    table. That pass is worked first, while the edge it stands on is whole; the pass at the edge, face down,
+    after it."""
     sc = scene(_moulder(), at_work.PIECE)
     side = sc.part("side")
     tool = side.tools[0]
-    read, first, second = machining.passes(side), *machining.setups(side, tool)
+    read, second, first = machining.passes(side), *machining.setups(side, tool)
     assert first == read[0] and (first.depth, first.width, first.base) == (8, 20, 0)
     assert (second.t, second.a) == (read[1].a, read[1].t)
     assert (second.depth, second.width, second.base) == (35, 14, 20)
-    aw = machining.at_work(side, tool, 1)
+    aw = machining.at_work(side, tool, 0)
     board = np.vstack([m.v for m in aw.board])
     assert np.ptp(board[:, 2]) == pytest.approx(300)                 # on its edge: its width stands up
     assert board[:, 2].min() == pytest.approx(840) and board[:, 1].max() == pytest.approx(100)
@@ -57,10 +58,10 @@ def test_a_pass_says_each_setting_once_in_its_frame(monkeypatch, tmp_path):
     """Each pass's frame prints what the machine takes, each value once: the second pass of the moulder its
     cutter's top and underside over the table and how far it stands out of the fence."""
     d = at_work.Drawn(monkeypatch, tmp_path, _moulder())
-    _, first, second = d.frames("side")
+    _, second, first = d.frames("side")
     said = [t["s"] for t in d.inside(d.texts, second)]
-    assert sorted(s for s in said if s.replace(".", "").isdigit() and s != "3") == ["14", "20", "35"]
-    assert sorted(s for s in [t["s"] for t in d.inside(d.texts, first)] if s.isdigit() and s != "2") == ["20", "8"]
+    assert sorted(s for s in said if s.replace(".", "").isdigit() and s != "2") == ["14", "20", "35"]
+    assert sorted(s for s in [t["s"] for t in d.inside(d.texts, first)] if s.isdigit() and s != "3") == ["20", "8"]
 
 
 def test_the_parts_to_start_with_are_drawn_before_the_cuts_the_instructions_make(monkeypatch, tmp_path):

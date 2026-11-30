@@ -2167,6 +2167,55 @@ def drawing_standard() -> Node:
                 params={p_: published(v, "mm", where, printed) for p_, _label, printed, v in LETTERING_SIZES})])
 
 
+# How a vertical spindle moulder is worked safely: the Health and Safety Executive's information sheet, read
+# whole. Crown copyright, so cited by locator. (clause id, locator)
+MOULDER_SAFETY = "hse-wis18"
+MOULDER_CLAUSES = [
+    ("competence", "Training issues: no one works on a vertical spindle moulding machine unless they have "
+                   "demonstrated competence; the machine fitted with the necessary safeguards"),
+    ("braking", "Safeguarding of vertical spindle moulders: a braking device that brings the cutter block to rest "
+                "within ten seconds"),
+    ("table-rings", "Safeguarding of vertical spindle moulders: table rings close the gap between spindle and "
+                    "table to a minimum, so that the workpiece does not dip and catch the edge"),
+    ("against-rotation", "Safeguarding of vertical spindle moulders: feeding the workpiece in the same direction "
+                         "as spindle rotation (backcutting, climbcutting) is highly dangerous; wherever possible "
+                         "the workpiece is fed to the tool against the direction of spindle rotation"),
+    ("tooling", "Tooling: limited cutter projection tooling on hand-fed machines, marked MAN; no slotted spindle"),
+    ("false-fence", "Straight work: the cutters behind the fence fully enclosed; before machining starts the gap "
+                    "between the outfeed and infeed fences closed by a false fence, only the part of the cutter "
+                    "which is cutting exposed; it also supports the workpiece and keeps it from dipping in"),
+    ("support", "Straight work: extension tables or roller trestles support long lengths of timber; Full length "
+                "straight cuts: where a wide or heavy cut is made, especially on thin material, the fence may not "
+                "give adequate support to the moulded section, and a packing piece on the outfeed side gives it"),
+    ("pressure-pads", "Full length straight cuts: a demountable power feed with a side pressure pad where "
+                      "possible; where not, the cutting area enclosed by vertical and horizontal spring-loaded "
+                      "pressure pads forming a tunnel, the workpiece fed with a push-stick; the pads as wide and "
+                      "deep as the workpiece and long enough to keep hands from the cutters; thin panels may "
+                      "need only the top pad"),
+    ("stopped-cut", "Straight work with stopped cut: the workpiece held in a jig; the jig set against a backstop, "
+                    "fed slowly onto the cutters to break in, then forward against the false fence to the front "
+                    "stop; a top pressure pad keeps hands from the cutter; where a jig is not practicable (large "
+                    "workpieces) the hands well away from the cutters and stops robust enough to support the "
+                    "workpiece"),
+    ("curved-work", "Shaped or curved work: the straight fence replaced by a ring guide and an adjustable guard; "
+                    "a jig with a template for all curved work"),
+    ("jigs", "Design of jigs and work holders: jigs and work holders for all stopped and curved work unless "
+             "impracticable; the workpiece clamped in the jig, which has secure handles and a wide base"),
+]
+
+
+def moulder_safety() -> Node:
+    return Node(
+        id=MOULDER_SAFETY, kind="source",
+        name="Health and Safety Executive: Vertical spindle moulding machines, safe working practices, "
+             "Woodworking Information Sheet No 18 (Revision 2) (2017)",
+        payload={"publisher": "Health and Safety Executive", "url": "https://www.hse.gov.uk/pubns/wis18.pdf",
+                 "fetched": "2026-11-30",
+                 "sha256": "7407314fca82db93828b5220e04c58cc33f74b4685bec15558c92cf14333d350",
+                 "licence": "copyrighted", "capture": "private copy, identified by its sha256"},
+        children=[Node(id=cid, kind="clause", payload={"locator": loc}) for cid, loc in MOULDER_CLAUSES])
+
+
 def instruction_sources() -> list[Node]:
     out = [Node(id=id_, kind="source", name=name,
                 payload={"publisher": publisher, "url": url, "fetched": "2026-11-16", "sha256": sha,
@@ -2178,7 +2227,7 @@ def instruction_sources() -> list[Node]:
         id="visibility-scores", kind="clause",
         payload={"locator": where, "rows": [[p, label, printed] for p, label, printed, _v in VISIBILITY_SCORES]},
         params={p: published(v, "1", where, printed) for p, _label, printed, v in VISIBILITY_SCORES}))
-    return out + [drawing_standard()]
+    return out + [drawing_standard(), moulder_safety()]
 
 
 def pinch_sources() -> list[Node]:
@@ -2362,7 +2411,7 @@ AUTHORITIES = {
 }
 
 AUTHORITY = {
-    "agrawala-2003": "research", "ikea-why-only-pictures": "maker", "sp-46-2003": "standard",
+    "agrawala-2003": "research", "ikea-why-only-pictures": "maker", "sp-46-2003": "standard", "hse-wis18": "standard",
     "wood-handbook": "research", "federal-register-2023-08997": "standard",
     "gsa-fnae-80-214a": "standard", "tm-9-243": "editorial", "fm-5-426": "editorial",
     **{f"tropix-{s}": "research" for s in (

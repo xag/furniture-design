@@ -1402,7 +1402,7 @@ def tool_groups(sc: Scene, tools: list[str], places: dict[str, str] | None) -> l
 def _cut_blocks(pen: Pen, step, p, qty: int, brief) -> list:
     """A part's cut as blocks of the step, each drawn in a half page given to it: the saw's frames
     (sawing.sawing_frames), or, for a machine that states how a cut sets it, the marks alone and then the machine
-    at work on its cuts, four to a block (machining.machining_frames). Each is noted with the part, how many when
+    at work on its cuts, two to a block (machining.machining_frames). Each is noted with the part, how many when
     more than one (a screen says "1 ×" of nothing), and the saw or machine it shows at work when there is one."""
     from .machining import PER_BLOCK, machine_at_work, machining_frames
     from .sawing import SAW, sawing_frames
@@ -1411,9 +1411,9 @@ def _cut_blocks(pen: Pen, step, p, qty: int, brief) -> list:
     note = {"step": step.number, "part": p.id, **({"count": qty} if qty > 1 else {}),
             **({"tool": saw.path} if saw else {})}
 
-    def marks(box, short):
+    def marks(box, short, numbers=True):
         pen.note("block", box, **note)
-        sawing_frames(pen, box, p, qty, short)
+        sawing_frames(pen, box, p, qty, short, numbers)
     if not machine or brief(machine):
         return [lambda box: marks(box, brief(saw))]
 
@@ -1423,7 +1423,7 @@ def _cut_blocks(pen: Pen, step, p, qty: int, brief) -> list:
             machining_frames(pen, box, p, machine, first)
         return draw
     # the marks as they are drawn without the machine, then the machine at work, as its node says it is set
-    return [lambda box: marks(box, True)] + [passes(k) for k in range(0, len(p.cuts), PER_BLOCK)]
+    return [lambda box: marks(box, True, False)] + [passes(k) for k in range(0, len(p.cuts), PER_BLOCK)]
 
 
 def _work_block(pen: Pen, box, sc: Scene, step, work) -> None:

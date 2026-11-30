@@ -11,11 +11,13 @@ the face its cut opens on against the depth's plane and the edge it is measured 
 its length along the feed, its middle at the cutter; the cutting solid is moved so that it reaches the
 measure past each plane.
 
-The blocks: the marks, as sawing.sawing_frames draws them without a saw at work (frame 1); then, in half pages
-of their own, four to a half page, one frame per cut, in the order the part lists them, each the machine with
-the board on it (the cuts before already made, this one in red), a red arrow the way it is fed, and a close-up
-per setting, tied to its point on the machine: the board's end in section against that setting's plane and
-the value it is set to for this cut. A machine whose node states no settings, feed or cutting solid is not drawn at work (sawing.sawing_frames draws the marks as before)."""
+The blocks: the marks, as sawing.sawing_frames draws them without a saw at work and without a saw's order
+(frame 1); then, in half pages of their own, two to a half page, one frame per pass, in the order they are worked
+(setups), each the machine with the board on it (the cuts before already made, this one in red), a red arrow the
+way it is fed, one section with the values the machine is set to and the pads that hold the board, and the pass
+seen from above. What keeps a pass safe is drawn as the Health and Safety Executive's sheet on vertical spindle
+moulders says it (sources/hse-wis18): the fence one face across the cutter, the cutter turning against the feed,
+the pads, the stop of a cut that stops short. A machine whose node states no settings, feed or cutting solid is not drawn at work (sawing.sawing_frames draws the marks as before)."""
 from __future__ import annotations
 
 import math
@@ -153,10 +155,13 @@ def setups(p: Part, tool: Tool) -> list[Pass]:
     shallower rebate), the pass as passes() reads it would cut that wood away, so the board is stood on the edge
     the cut is measured from, the face the cut opens on against the fence: the cutter then stands out of the
     fence by the cut's depth, its top as high over the table as the cut's far side is from the edge, its
-    underside (base) as high as the cut's near side. A pass no such setup opens the way to is left as read."""
+    underside (base) as high as the cut's near side. A pass no such setup opens the way to is left as read.
+    The passes are in the order they are worked: as the part lists its cuts, a pass that stands the board on its
+    edge before the others."""
     out = passes(p)
     if not _from_the_width_plane(tool):
         return out
+    on_edge = []
     for k, q in enumerate(out):
         before = [c.box for c in out[:k]]
         if _way_in_is_open(q, before):
@@ -165,7 +170,15 @@ def setups(p: Part, tool: Tool) -> list[Pass]:
         stood = Pass(q.a, q.edge, round(x1, 6), q.t, q.face, round(y1, 6), q.r, q.box, round(x0, 6))
         if _way_in_is_open(stood, before):
             out[k] = stood
-    return out
+            on_edge.append(k)
+    # a board stood on its edge is held by that edge on the table and by its face on the fence: it is cut so
+    # first, while both are whole, before the cuts that take them away (sources/hse-wis18/support), where the
+    # cutter's way in is open without those cuts
+    order: list[int] = []
+    for k in on_edge:
+        if _way_in_is_open(out[k], [out[j].box for j in order]):
+            order.append(k)
+    return [out[k] for k in order] + [q for k, q in enumerate(out) if k not in order]
 
 
 def _unit(v):
@@ -239,6 +252,8 @@ class AtWork:
     width: float
     settings: list          # (setting, its direction, the value it is set to)
     feed: np.ndarray
+    up: np.ndarray = None   # out of the plane the depth is set from (the table), toward the board
+    out: np.ndarray = None  # out of the plane the width is set from (the fence), toward the board
 
 
 def at_work(p: Part, tool: Tool, k: int) -> AtWork:
@@ -310,7 +325,7 @@ def at_work(p: Part, tool: Tool, k: int) -> AtWork:
         pieces = nb
     board = [la.box(a, b, fill=WOOD).moved(R, o) for a, b in pieces]
     waste = la.box(tuple(ps_.box[0]), tuple(ps_.box[1]), fill=WASTE).moved(R, o)
-    return AtWork(solids, cutter, board, waste, to_machine, ps_, ps_.depth, ps_.width, settings, f)
+    return AtWork(solids, cutter, board, waste, to_machine, ps_, ps_.depth, ps_.width, settings, f, d, w)
 
 
 def _within(cx, cy, r, x, y, label, size=2.6) -> float:
@@ -323,7 +338,153 @@ def _within(cx, cy, r, x, y, label, size=2.6) -> float:
     return min(max(x, cx - room), cx + room) if room > 0 else cx
 
 
-PANEL = 0.5      # the share of a frame's width its section takes, at its right
+PICTURE, PANEL = 0.40, 0.33      # the shares of a frame's width its machine's picture and its section take
+PAD = (0.93, 0.95, 0.97)
+
+
+def _shown(q: Pass, size, ps: list[Pass], k: int) -> tuple[float, float]:
+    """How much of the board a pass's section shows: out of the fence and up from the table, as much as the cuts
+    made so far need, the whole board where that is nearly all of it."""
+    reach = max(_section(q, c.box)[0][1] for c in ps[:k + 1])
+    rise = max(_section(q, c.box)[1][1] for c in ps[:k + 1])
+    out, up = reach * 1.4 + 5.0, rise * 1.4 + 5.0
+    return (size[q.a] if size[q.a] <= 1.5 * out else out), (size[q.t] if size[q.t] <= 1.5 * up else up)
+
+
+def pads(q: Pass, size, ps: list[Pass], k: int) -> list[str]:
+    """The pressure pads a pass's section draws (sources/hse-wis18/pressure-pads): one over the board where the
+    section shows its top, one beside it where the section shows its side away from the fence. A panel lying
+    flat has the one over it; a panel on its edge the one beside it, which holds it to the fence."""
+    X, T = _shown(q, size, ps, k)
+    return (["top"] if T >= size[q.t] - 0.05 else []) + (["side"] if X >= size[q.a] - 0.05 else [])
+
+
+def _pad(pen, x, y, w, h, to):
+    """A pressure pad on paper, the rectangle (x, y, w, h), and its arm to the point `to` it is held from."""
+    cx, cy = x + w / 2, y + h / 2
+    if w >= h:                                   # over the board: the arm goes up, then across to the fence
+        pen.line(cx, y + h, cx, to[1], 0.35, INK)
+        pen.line(cx, to[1], to[0], to[1], 0.35, INK)
+    else:                                        # beside it: the arm goes out, then down to the table
+        pen.line(x, cy, to[0], cy, 0.35, INK)
+        pen.line(to[0], cy, to[0], to[1], 0.35, INK)
+    pen.rect(x, y, w, h, fill=Color(*PAD), stroke=INK, lw_=0.35)
+
+
+def turn_of(aw: "AtWork") -> tuple[int, int]:
+    """Seen from above with the fence at the top, the reader standing before it: the way the board is fed (+1 to
+    the right, -1 to the left) and the way the cutter turns (+1 anticlockwise, -1 clockwise), which is against
+    the feed where it cuts (sources/hse-wis18/against-rotation): fed to the left, its edge in the board moves to
+    the right."""
+    right = np.cross(-aw.out, aw.up)
+    way = 1 if float(aw.feed @ right) > 0 else -1
+    return way, -way
+
+
+def stops(aw: "AtWork", size) -> list[str]:
+    """The stops a pass needs (sources/hse-wis18/stopped-cut): none for a cut that runs the board's length; a
+    front stop, which the board's leading end comes to, for one that starts at that end and stops short; a back
+    stop, which the board's trailing end is set against before it is brought onto the cutter, for one that
+    begins in the board and runs out at that end; both for a cut that reaches neither end."""
+    q = aw.p
+    L = size[q.r]
+    at0, at1 = q.box[0][q.r] <= 0.05, q.box[1][q.r] >= L - 0.05
+    if at0 and at1:
+        return []
+    e = [np.zeros(3), np.zeros(3)]
+    e[1][q.r] = L
+    leads_at_1 = float((aw.to_machine(e[1]) - aw.to_machine(e[0])) @ aw.feed) > 0
+    lead, trail = (at1, at0) if leads_at_1 else (at0, at1)
+    return ["front"] if lead else ["back"] if trail else ["back", "front"]
+
+
+def _stop(pen, x, y, w, h):
+    """A stop on paper: a dark block fixed to the fence, in the board's way."""
+    pen.rect(x, y, w, h, fill=Color(0.25, 0.25, 0.25), stroke=INK, lw_=0.3)
+
+
+def _false_fence(pen, x0, x1, y):
+    """The fence on a plan, one unbroken face across the cutter (sources/hse-wis18/false-fence)."""
+    pen.line(x0, y, x1, y, 1.0, INK)
+
+
+def _turn_arrow(pen, cx, cy, r, turn):
+    """The way the cutter turns, an arc round the half of it behind the fence, ending in an arrowhead."""
+    a0, a1 = (30.0, 150.0) if turn > 0 else (150.0, 30.0)
+    pts = [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / 12)), cy + r * math.sin(math.radians(a0 + (a1 - a0) * i / 12)))
+           for i in range(13)]
+    for a, b in zip(pts, pts[1:]):
+        pen.line(a[0], a[1], b[0], b[1], 0.45, INK)
+    t = math.radians(a1)
+    pen.arrowhead(pts[-1][0], pts[-1][1], -math.sin(t) * turn, math.cos(t) * turn, 2.4, INK)
+
+
+def _break(pen, x, y0, y1):
+    """A board that goes on past what is drawn, at x between y0 and y1."""
+    pen.line(x, y0 - 0.8, x, y1 + 0.8, 0.7, white)
+    pen.line(x, y0 - 0.8, x, y1 + 0.8, 0.2, INK, [0.8, 0.6])
+
+
+def _plan(pen, box, aw: "AtWork", size, pads_: list[str]):
+    """A pass seen from above, in `box` (x, y, w, h), not to scale: the fence at the top, one face across the
+    cutter; the cutter coming through it and the way it turns; the board against the fence and the way it is
+    fed, in red; the pad beside it when the pass has one; and, for a cut that stops short, its stop on the fence,
+    the cut hatched from the board's end to where the cutter stands in it, with its length."""
+    x, y, w, h = box
+    way, turn = turn_of(aw)
+    need = stops(aw, size)
+    cx, yf = x + w / 2, y + h * 0.56
+    R, OUT, BAND, END = 6.5, 3.5, 9.0, 15.0      # the cutter's radius, how far it stands out, the board, its end
+    half = math.sqrt(R * R - (R - OUT) ** 2)     # half the length the cutter takes of the fence's face
+    x0, x1 = x + 2.5, x + w - 2.5
+    ends = {"front": cx + way * END, "back": cx - way * END}
+    b0, b1 = x0, x1                               # the board, from the left to the right
+    one = need[0] if len(need) == 1 else None
+    if one == "front":
+        b0, b1 = (x0, ends["front"]) if way > 0 else (ends["front"], x1)
+    elif one == "back":
+        b0, b1 = (ends["back"], x1) if way > 0 else (x0, ends["back"])
+    pen.rect(b0, yf - BAND, b1 - b0, BAND, fill=Color(*WOOD), stroke=INK, lw_=0.35)
+    for at in (b0, b1):
+        if at in (x0, x1):
+            _break(pen, at, yf - BAND, yf)
+    if one:                                       # the cut, from the board's end to the cutter's far side in it
+        e = ends[one]
+        c = cx - way * half if one == "front" else cx + way * half
+        lo_, hi_ = min(e, c), max(e, c)
+        _poly_fill(pen, [(lo_, yf - OUT), (hi_, yf - OUT), (hi_, yf), (lo_, yf)], fill=white, stroke=INK, w=0.3,
+                   hatch=MARK, step=1.0)
+        yy = yf - BAND - 3.5
+        for at in (lo_, hi_):
+            pen.line(at, yf - BAND - 0.8, at, yy - 1.2, 0.13, DIM)
+        pen.line(lo_, yy, hi_, yy, 0.25, DIM)
+        pen.arrowhead(lo_, yy, -1, 0, 1.6, DIM)
+        pen.arrowhead(hi_, yy, 1, 0, 1.6, DIM)
+        run = abs(aw.p.box[1][aw.p.r] - aw.p.box[0][aw.p.r])
+        pen.text((lo_ + hi_) / 2, yy - 4.2, _fmt(run), 3.2, DIM, "middle", bold=True)
+    pen.circle(cx, yf + R - OUT, R, fill=Color(0.72, 0.72, 0.72), stroke=INK, w=0.35)
+    pen.circle(cx, yf + R - OUT, 0.5, fill=INK, stroke=INK, w=0.1)
+    _false_fence(pen, x0, x1, yf)
+    _turn_arrow(pen, cx, yf + R - OUT, R + 2.6, turn)
+    for name in need:                             # a stop, on the fence, the board's end against it
+        e = ends[name]
+        out = way if name == "front" else -way
+        _stop(pen, min(e, e + out * 3.0), yf - 6.0, 3.0, 6.0)
+    if "side" in pads_:
+        _pad(pen, cx - 7.0, yf - BAND - 2.6, 14.0, 2.3, (cx, yf - BAND - 2.6)) if not one else None
+    if "back" in need:                            # brought onto the cutter first, its end against the back stop
+        ax = cx + way * 10.5
+        pen.line(ax, yf - BAND - 6.5, ax, yf - BAND - 1.6, 1.1, MARK)
+        pen.arrowhead(ax, yf - BAND - 1.6, 0, 1, 3.2, MARK)
+    # the way it is fed, on the board, clear of the cut
+    side = way if one == "back" else -way
+    a, b_ = cx + side * 19.0, cx + side * 9.5
+    if (b_ - a) * way < 0:
+        a, b_ = b_, a
+    a, b_ = max(x0 + 1.5, min(x1 - 1.5, a)), max(x0 + 1.5, min(x1 - 1.5, b_))
+    ya = yf - BAND + 2.8
+    pen.line(a, ya, b_, ya, 1.1, MARK)
+    pen.arrowhead(b_, ya, way, 0, 3.2, MARK)
 
 
 def _settings_section(pen, box, p: Part, ps: list[Pass], k: int, takes: set):
@@ -340,11 +501,11 @@ def _settings_section(pen, box, p: Part, ps: list[Pass], k: int, takes: set):
 
     def sec(lo, hi):           # a box of the board as (x0, x1) from the edge, (y0, y1) from the face
         return _section(q, (lo, hi))
-    reach = max(sec(*c.box)[0][1] for c in ps[:k + 1])
-    rise = max(sec(*c.box)[1][1] for c in ps[:k + 1])
-    X = min(A, reach * 1.4 + 5.0)
-    T = min(size[q.t], rise * 1.4 + 5.0)                 # as much of the board over the table as the cuts need
-    BACK, LEFT, UNDER, OVER = (22.0 if q.base else 16.0), 3.0, 11.0, 5.0   # room behind the fence, left, under, over
+    X, T = _shown(q, size, ps, k)                        # as much of the board as the cuts need
+    held = pads(q, size, ps, k)
+    # room behind the fence, left, under, over
+    BACK, LEFT, UNDER, OVER = (22.0 if q.base else 16.0), (9.0 if "side" in held else 3.0), 11.0, \
+        (9.0 if "top" in held else 5.0)
     k_ = min((w - BACK - LEFT) / X, (h - UNDER - OVER) / (T * 1.2))
     x_r = x + w - BACK                                   # the fence
     y_b = y + UNDER + (h - UNDER - OVER - T * 1.2 * k_) / 2          # the table
@@ -375,6 +536,12 @@ def _settings_section(pen, box, p: Part, ps: list[Pass], k: int, takes: set):
     pen.line(x_r, top, x_r, y_b + T * 1.2 * k_, 1.0, INK)                                # the fence, over the cutter
     if q.base:
         pen.line(x_r, y_b, x_r, under, 1.0, INK)                                         # and under it
+    if "top" in held:                                    # the pad over the board, held from the fence
+        wide = min(13.0, (x_r - a0[0]) * 0.8)
+        _pad(pen, x_r - 0.8 - wide, a1[1] + 0.4, wide, 2.6, (x_r, a1[1] + 5.6))
+    if "side" in held:                                   # the pad beside it, held from the table
+        tall = min(12.0, (a1[1] - a0[1]) * 0.8)
+        _pad(pen, a0[0] - 3.0, y_b + 0.8, 2.6, tall, (a0[0] - 6.0, y_b))
 
     def rise_of(xd, upto, value, clear_of=None):
         """How high over the table something stands, dimensioned on a line at xd, its value along the line, over
@@ -412,9 +579,11 @@ def _settings_section(pen, box, p: Part, ps: list[Pass], k: int, takes: set):
 
 
 def f_pass(pen, b, p: Part, tool: Tool, k: int):
-    """The machine at work on the k-th cut, in a frame: at the left the machine round its cutter, the board on
-    it and the way it is fed; at the right what the cut sets, in one section (_settings_section), tied to the
-    cutter in the picture by a dotted line."""
+    """The machine at work on the k-th pass, in a frame as wide as the page: at the left the machine round its
+    cutter, the board on it and the way it is fed; in the middle what the pass sets, in one section
+    (_settings_section) with the pads that hold the board, tied to the cutter in the picture by a dotted line; at
+    the right the pass seen from above (_plan): the fence in one face, the way the cutter turns against the feed,
+    and the stop of a cut that stops short."""
     aw = at_work(p, tool, k)
     meshes = aw.solids + aw.board + [aw.waste]
     # what the cut uses: the cutter, the planes its settings are read from (the table, the fence) and the board
@@ -422,7 +591,8 @@ def f_pass(pen, b, p: Part, tool: Tool, k: int):
     # its length and from the edge the cut is measured from across its width; the rest of the board and of the
     # machine runs off the frame (feedback xmkScTBjwHsv1NhSXOHf:
     # "frame the cutter, the board and the fence, and leave out or crop what the cut doesn't use")
-    (r0, r1), (w0, w1), near = window(aw, _local(p)[4])
+    size = _local(p)[4]
+    (r0, r1), (w0, w1), near = window(aw, size)
     lo_, hi_ = near.min(axis=0), near.max(axis=0)
     pad = 0.15 * float((hi_ - lo_).max())
     every = np.vstack([m.v for m in meshes])
@@ -433,15 +603,13 @@ def f_pass(pen, b, p: Part, tool: Tool, k: int):
     pts = [proj(q) for q in focus]
     xs, ys = [q[0] for q in pts], [q[1] for q in pts]
     x, y, w, h = b
-    pw = PANEL * w
-    left = (x + 1, y + 1, w - pw - 3, h - 2)             # the machine's picture
+    left = (x + 1, y + 1, PICTURE * w - 2, h - 2)             # the machine's picture
     with pen.cut_to(*left):
         P, _ = la.render(pen, dr, (left[0] + 2, left[1] + 2, left[2] - 4, left[3] - 10), line=LINE,
                          fit=(min(xs), min(ys), max(xs), max(ys)))
 
         def W(q):
             return P(*proj(q))
-        plan, h_, v_, t_, size, seen, boxes = _local(p)
         q = aw.p
         top = np.zeros(3)                   # the board's side away from the fence, the middle of what is shown
         top[q.a] = size[q.a] - q.edge if size[q.a] <= size[q.t] else (w0 + w1) / 2
@@ -458,20 +626,21 @@ def f_pass(pen, b, p: Part, tool: Tool, k: int):
         lt[q.r] = r0 + (r1 - r0) * 0.85
         letter(pen, W(aw.to_machine(lt)), p.mark)
         spot = W((aw.cutter.v.min(axis=0) + aw.cutter.v.max(axis=0)) / 2)
+    ps = setups(p, tool)
     run = abs(aw.p.box[1][aw.p.r] - aw.p.box[0][aw.p.r])
-    if run < _local(p)[4][aw.p.r] - 0.05:
-        # a cut that stops short of the board's length: in the frame's head, the way it is fed up to a bar, and how
-        # long the cut is
+    if len(stops(aw, size)) == 2:
+        # a cut that reaches neither end of the board: in the frame's head, the way it is fed up to a bar, and how
+        # long the cut is (the plan draws its two stops)
         hx, hy = x + 24, y + h - 4.4
         pen.line(hx, hy, hx + 7, hy, 0.9, MARK)
         pen.arrowhead(hx + 7, hy, 1, 0, 2.6, MARK)
         pen.line(hx + 7.6, hy - 2.2, hx + 7.6, hy + 2.2, 0.9, MARK)
         pen.text(hx + 10, hy - 1.1, _fmt(run), 3.2, DIM, bold=True)
-    ps = setups(p, tool)
-    panel = (x + w - pw, y + 2, pw - 2, h - 10)
+    panel = (x + PICTURE * w, y + 2, PANEL * w, h - 10)
     corner = _settings_section(pen, panel, p, ps, k, {s["takes"] for s, _u, _v in aw.settings})
     pen.line(panel[0] + 1.5, corner[1] + 3, spot[0], spot[1], 0.15, INK, [1.0, 0.8])
     pen.circle(spot[0], spot[1], 0.7, fill=INK, stroke=INK, w=0.1)
+    _plan(pen, (x + (PICTURE + PANEL) * w, y + 2, (1 - PICTURE - PANEL) * w - 2, h - 10), aw, size, pads(ps[k], size, ps, k))
 
 
 def machine_at_work(p: Part) -> Tool | None:
@@ -480,7 +649,7 @@ def machine_at_work(p: Part) -> Tool | None:
     return next((t for t in p.tools if t.sets), None)
 
 
-PER_BLOCK = 4      # the cuts drawn in a half page, two by two
+PER_BLOCK = 2      # the passes drawn in a half page, one over the other, each as wide as the page
 
 
 NEAR = 2.5    # how much of the board a frame shows on each side of the cutter, in times the larger of the
@@ -519,16 +688,15 @@ def window(aw: "AtWork", size) -> tuple:
 
 
 def machining_frames(pen, box, p: Part, tool: Tool, first: int = 0):
-    """The machine at work on the part's cuts from the `first`, up to PER_BLOCK of them, in a half page, two by
-    two; each frame numbered after the marks' (1), in the order the part lists its cuts."""
+    """The machine at work on the part's passes from the `first`, up to PER_BLOCK of them, in a half page, one
+    over the other; each frame numbered after the marks' (1), in the order the passes are worked (setups)."""
     x, y, w, h = box
     ks = list(range(first, min(first + PER_BLOCK, len(p.cuts))))
-    rows = math.ceil(len(ks) / 2)
-    fw, fh = (w - 4) / 2, (h - 4) / 2
+    fh = (h - 4) / 2
     for i, k in enumerate(ks):
-        bx = (x + (i % 2) * (fw + 4), y + h - (i // 2 + 1) * fh - (i // 2) * 4, fw, fh)
+        bx = (x, y + h - (i + 1) * fh - i * 4, w, fh)
         f_pass(pen, bx, p, tool, k)
         frame(pen, bx, k + 2)
         # the unit of the frame's settings, said once (sources/sp-46-2003/one-unit), beside its number
         pen.text(bx[0] + 9, bx[1] + bx[3] - 5.5, "(mm)", LETTERING, THIN)
-    return rows
+    return len(ks)
