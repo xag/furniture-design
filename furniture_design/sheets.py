@@ -17,6 +17,7 @@ French by default (`lang`), since the people building read French; the words are
 from __future__ import annotations
 
 from contextlib import contextmanager
+from dataclasses import replace
 
 import datetime as dt
 import math
@@ -1527,13 +1528,19 @@ def assembly_instructions(sc: Scene, path: Path, lang: str = "fr", regions: list
     FOOT = 14            # mm: nothing of what is needed is set lower on a page
     top, first = H - 40, 0   # where the grid starts on this page, and the row it starts with
 
+    cut_later = {q.mark for q in sc.parts for st in sc.steps if q.id in st.cuts}
+
     def as_needed(p):
         """A part as the page of what is needed draws it, and where: a glued-up part as one of its sheets, lying
-        flat; any other as it stands in the piece, with its cuts."""
+        flat; any other as it stands in the piece, with its cuts, unless a step of these instructions makes
+        them: then it is drawn as it is before that step, whole (the person, 2026-11-30: "the piece's to start
+        with are inconsistent because that's after cutting and cutting is shown after")."""
         if p.sheets > 1:
             return Part(p.path, p.id, p.name, p.mark, (0, 0, 0),
                         tuple(sorted(p.size, reverse=True)[:2]) + (sorted(p.size)[0] / p.sheets,),
                         p.material, p.material_name), (0, 0, 0)
+        if p.mark in cut_later and p.cuts:
+            return replace(p, cuts=[]), tuple(-a for a in p.lo)
         return p, tuple(-a for a in p.lo)
 
     def fits(p):
