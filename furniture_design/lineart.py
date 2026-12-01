@@ -417,10 +417,16 @@ def solids(spec: list[dict]) -> list[Mesh]:
     """Meshes from a model stated as data, each item one solid: {"op": "box", "lo", "hi"}, {"op": "rbox",
     "lo", "hi", "r", "axis"}, {"op": "cyl", "r", "h", "axis", "at", "n"}, {"op": "prism", "profile":
     [[y, z], ...] (counter-clockwise seen from -X), "x": [x0, x1]} or {"op": "tube", "path": [[x, y, z],
-    ...], "w", "h", "r", "normal", "closed"} (a closed tube joins its last point to its first: a loop); "dark": true fills it dark (a grip, a switch, a slot), else white."""
+    ...], "w", "h", "r", "normal", "closed"} (a closed tube joins its last point to its first: a loop); "dark": true fills it dark (a grip, a switch, a slot), else white; "fill": [r, g, b], each from 0 to 1, fills it with that colour."""
     out = []
     for s in spec:
         kw = {"fill": DARK if s.get("dark") else (1, 1, 1)}
+        if "fill" in s:
+            c = s["fill"]
+            if not (isinstance(c, (list, tuple)) and len(c) == 3
+                    and all(isinstance(x, (int, float)) and 0 <= x <= 1 for x in c)):
+                raise ValueError(f"a solid's fill is three numbers from 0 to 1, not {c!r}")
+            kw = {"fill": tuple(float(x) for x in c)}
         op = s["op"]
         if op == "box":
             out.append(box(s["lo"], s["hi"], **kw))

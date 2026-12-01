@@ -206,7 +206,8 @@ def guidance() -> Node:
             dimensions and photos, to hold against the maker's photos once drawn. Each solid is
             {"op": "box", "lo", "hi"}, {"op": "rbox", "lo", "hi", "r", "axis"}, {"op": "cyl", "r", "h", "axis",
             "at"}, {"op": "prism", "profile": [[y, z], ...], "x": [x0, x1]} or {"op": "tube", "path":
-            [[x, y, z], ...], "w", "h"}, with "dark": true for a grip, switch or slot, and
+            [[x, y, z], ...], "w", "h"}, with "dark": true for a grip, switch or slot, or "fill": [r, g, b] (each
+            from 0 to 1) for the colour of a part that the tool's own colours tell from the others, and
             "shows": {"param", "of"} on a solid that shows one of the tool's figures (of: diameter, length,
             width, thickness, height, x, y or z). A model that does not draw is no model."""),
         say("a-machines-settings", "How a cut sets a machine", """

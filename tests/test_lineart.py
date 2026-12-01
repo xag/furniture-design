@@ -42,3 +42,16 @@ def test_a_model_is_data_and_an_unknown_solid_is_refused():
         assert np.einsum("ij,ij->i", v[f[:, 0]], np.cross(v[f[:, 1]], v[f[:, 2]])).sum() > 0
     with pytest.raises(ValueError):
         la.solids([{"op": "sphere"}])
+
+
+def test_a_solid_is_filled_with_the_colour_it_states_dark_or_white():
+    """A solid states its colour as "fill": [r, g, b], each from 0 to 1; without one it is dark when it says so
+    and white otherwise, as before. The person, 2026-12-01, of a machine drawn all in white boxes: "The drawing is
+    atrocious", "A baby drawing"."""
+    box = {"op": "box", "lo": [0, 0, 0], "hi": [1, 1, 1]}
+    green, dark, plain = la.solids([box | {"fill": [0.24, 0.40, 0.35]}, box | {"dark": True}, box])
+    assert green.fill == (0.24, 0.40, 0.35) and dark.fill == la.DARK and plain.fill == (1, 1, 1)
+    assert la.solids([box | {"fill": [0.2, 0.3, 0.4], "dark": True}])[0].fill == (0.2, 0.3, 0.4)
+    for wrong in ([1, 2], [0.5, 0.5, 1.5], "red"):
+        with pytest.raises(ValueError):
+            la.solids([box | {"fill": wrong}])
